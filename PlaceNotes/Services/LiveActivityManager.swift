@@ -12,8 +12,7 @@ private let logger = Logger(subsystem: "dev.placelore.app", category: "LiveActiv
 /// Note: iOS only ever surfaces one app's Live Activity in the Dynamic Island at
 /// a time, so while another app (e.g. an airline boarding pass) is occupying the
 /// island ours yields to it and is shown on the Lock Screen instead. The in-app
-/// pull/tap-to-capture affordance in `HomeView` remains the always-available
-/// fallback.
+/// capture button on the tab bar remains the always-available fallback.
 ///
 /// All tracking-state callbacks are delivered on the main run loop via the
 /// Combine subscription below, so ActivityKit mutations stay on the main thread.
