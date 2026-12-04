@@ -77,20 +77,11 @@ final class Visit {
     }
 
     var durationString: String {
-        Self.formatDuration(durationMinutes)
+        DurationText.short(minutes: durationMinutes)
     }
 
     func effectiveDurationString(cappedAt cap: Date?) -> String {
-        Self.formatDuration(effectiveDurationMinutes(cappedAt: cap))
-    }
-
-    private static func formatDuration(_ mins: Int) -> String {
-        if mins >= 60 {
-            let h = mins / 60
-            let m = mins % 60
-            return m > 0 ? "\(h)h \(m)m" : "\(h)h"
-        }
-        return "\(mins)m"
+        DurationText.short(minutes: effectiveDurationMinutes(cappedAt: cap))
     }
 
     var timeOfDay: TimeOfDay {

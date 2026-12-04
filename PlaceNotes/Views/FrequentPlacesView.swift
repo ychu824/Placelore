@@ -201,7 +201,7 @@ struct PlaceRankingRow: View {
                 Text("\(ranking.qualifiedStays) visits")
                     .font(.subheadline.bold())
                     .foregroundStyle(Color.accentColor)
-                Text("\(ranking.totalMinutes) min")
+                Text(DurationText.short(minutes: ranking.totalMinutes))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 FlameIndicatorView(intensity: FlameIntensity(visitCount: ranking.qualifiedStays))

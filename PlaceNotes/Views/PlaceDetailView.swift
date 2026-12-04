@@ -125,7 +125,7 @@ struct PlaceDetailView: View {
 
     private var statsRow: some View {
         HStack(spacing: 0) {
-            statItem(value: formatDuration(place.totalTrackedMinutes), label: "Total Time")
+            statItem(value: DurationText.short(minutes: place.totalTrackedMinutes), label: "Total Time")
             Spacer()
             statItem(value: "\(place.journalEntries.count)", label: "Entries")
         }
@@ -142,15 +142,6 @@ struct PlaceDetailView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-    }
-
-    private func formatDuration(_ minutes: Int) -> String {
-        if minutes >= 60 {
-            let h = minutes / 60
-            let m = minutes % 60
-            return m > 0 ? "\(h)h \(m)m" : "\(h)h"
-        }
-        return "\(minutes)m"
     }
 
     // MARK: - Photos Section

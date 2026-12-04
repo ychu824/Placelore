@@ -469,7 +469,7 @@ struct PlaceDetailSheet: View {
             Divider()
 
             LabeledContent("Total Visits", value: "\(place.visits.count)")
-            LabeledContent("Total Time", value: "\(place.totalTrackedMinutes) min")
+            LabeledContent("Total Time", value: DurationText.short(minutes: place.totalTrackedMinutes))
 
             if let lastVisit = place.visits.sorted(by: { $0.arrivalDate > $1.arrivalDate }).first {
                 LabeledContent("Last Visit", value: lastVisit.arrivalDate.formatted(date: .abbreviated, time: .shortened))

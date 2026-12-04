@@ -240,7 +240,7 @@ private struct SearchPlaceRow: View {
                 Text("\(place.qualifiedStayCount(minMinutes: minStayMinutes)) visits")
                     .font(.subheadline.bold())
                     .foregroundStyle(Color.accentColor)
-                Text("\(place.totalQualifiedMinutes(minMinutes: minStayMinutes)) min")
+                Text(DurationText.short(minutes: place.totalQualifiedMinutes(minMinutes: minStayMinutes)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

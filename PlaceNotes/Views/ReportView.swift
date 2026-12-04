@@ -50,20 +50,11 @@ struct ReportHeaderView: View {
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 StatCard(title: "Total Visits", value: "\(report.totalVisits)", icon: "mappin")
-                StatCard(title: "Total Time", value: formatMinutes(report.totalTrackedMinutes), icon: "clock")
+                StatCard(title: "Total Time", value: DurationText.short(minutes: report.totalTrackedMinutes), icon: "clock")
                 StatCard(title: "Top Places", value: "\(report.topPlaces.count)", icon: "star.fill")
                 StatCard(title: "Most Active", value: report.preferredTimeOfDay.localizedName, icon: "sun.max.fill")
             }
         }
-    }
-
-    private func formatMinutes(_ minutes: Int) -> String {
-        let hours = minutes / 60
-        let mins = minutes % 60
-        if hours > 0 {
-            return "\(hours)h \(mins)m"
-        }
-        return "\(mins)m"
     }
 }
 
