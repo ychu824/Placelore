@@ -60,6 +60,11 @@
     <array>
         <string>location</string>
     </array>
+    <key>UIAppFonts</key>
+    <array>
+        <string>SpaceGrotesk-Medium.ttf</string>
+        <string>SpaceGrotesk-Bold.ttf</string>
+    </array>
     <key>UILaunchScreen</key>
     <dict/>
 </dict>
