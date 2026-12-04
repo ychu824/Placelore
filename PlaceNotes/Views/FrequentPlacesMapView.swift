@@ -240,21 +240,32 @@ struct ClusterItem: MapAnnotationItem {
         let memberIDs = rankings.map { $0.place.id.uuidString }.sorted().joined(separator: "+")
         return "cluster-\(memberIDs)"
     }
+
+    /// The hottest member, not the sum: a cluster must never look hotter than
+    /// anything zooming in would reveal, nor cooler than the place it hides.
+    var flameIntensity: FlameIntensity {
+        rankings.map(\.mapFlameIntensity).max() ?? .none
+    }
+}
+
+extension PlaceRanking {
+    /// Map pills display every recorded visit, so their heat counts the same.
+    var mapFlameIntensity: FlameIntensity {
+        FlameIntensity(visitCount: totalVisits)
+    }
 }
 
 // MARK: - Annotation Views
 
-struct PlaceAnnotationView: View {
-    let ranking: PlaceRanking
+/// Capsule chrome shared by single-place and cluster pills so heat looks the
+/// same at every zoom level.
+private struct HeatCapsuleStyle: ViewModifier {
+    let intensity: FlameIntensity
     @State private var pulse = false
-
-    private var flameIntensity: FlameIntensity {
-        FlameIntensity(visitCount: ranking.totalVisits)
-    }
 
     private var borderGradient: LinearGradient {
         let colors: [Color]
-        switch flameIntensity {
+        switch intensity {
         case .none:
             colors = [.white.opacity(0.6), .white.opacity(0.6)]
         case .warm:
@@ -268,12 +279,12 @@ struct PlaceAnnotationView: View {
     }
 
     private var borderWidth: CGFloat {
-        flameIntensity == .none ? 1 : 2
+        intensity == .none ? 1 : 2
     }
 
     private var fillGradient: LinearGradient {
         let colors: [Color]
-        switch flameIntensity {
+        switch intensity {
         case .none:
             colors = [.clear, .clear]
         case .warm:
@@ -287,7 +298,7 @@ struct PlaceAnnotationView: View {
     }
 
     private var glowColor: Color {
-        switch flameIntensity {
+        switch intensity {
         case .none:    return .clear
         case .warm:    return .orange.opacity(0.45)
         case .hot:     return .orange.opacity(0.60)
@@ -296,13 +307,36 @@ struct PlaceAnnotationView: View {
     }
 
     private var glowRadius: CGFloat {
-        switch flameIntensity {
+        switch intensity {
         case .none:    return 0
         case .warm:    return 8
         case .hot:     return 12
         case .blazing: return 18
         }
     }
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                Capsule()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Capsule().fill(fillGradient))
+            )
+            .overlay(Capsule().strokeBorder(borderGradient, lineWidth: borderWidth))
+            .shadow(color: glowColor, radius: glowRadius)
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+            .scaleEffect(pulse ? 1.04 : 1.0)
+            .onAppear {
+                guard intensity == .blazing else { return }
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
+            }
+    }
+}
+
+struct PlaceAnnotationView: View {
+    let ranking: PlaceRanking
 
     var body: some View {
         HStack(spacing: 6) {
@@ -322,21 +356,7 @@ struct PlaceAnnotationView: View {
         .padding(.vertical, 8)
         .padding(.leading, 10)
         .padding(.trailing, ranking.totalVisits > 0 ? 14 : 10)
-        .background(
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .overlay(Capsule().fill(fillGradient))
-        )
-        .overlay(Capsule().strokeBorder(borderGradient, lineWidth: borderWidth))
-        .shadow(color: glowColor, radius: glowRadius)
-        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
-        .scaleEffect(pulse ? 1.04 : 1.0)
-        .onAppear {
-            guard flameIntensity == .blazing else { return }
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        }
+        .modifier(HeatCapsuleStyle(intensity: ranking.mapFlameIntensity))
     }
 }
 
@@ -364,13 +384,7 @@ struct ClusterAnnotationView: View {
         .padding(.vertical, 8)
         .padding(.leading, 10)
         .padding(.trailing, 14)
-        .background(
-            Capsule().fill(.ultraThinMaterial)
-        )
-        .overlay(
-            Capsule().strokeBorder(.white.opacity(0.6), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+        .modifier(HeatCapsuleStyle(intensity: cluster.flameIntensity))
     }
 }
 
