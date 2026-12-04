@@ -6,23 +6,38 @@ struct ContentView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var quickCapture: QuickCaptureViewModel
     @EnvironmentObject var capture: CaptureRequester
+    @StateObject private var router = TabRouter()
 
     var body: some View {
-        TabView {
-            NavigationStack { JournalView() }
-                .tabItem {
-                    Label("tab.journal", systemImage: "book.fill")
+        ZStack {
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                if router.visited.contains(tab) {
+                    TabRoot(popRequest: router.popRequests[tab, default: 0]) {
+                        TabContent(tab: tab)
+                    }
+                    .keptAlive(shown: tab == router.selection)
+                    .zIndex(tab == router.selection ? 1 : 0)
                 }
-
-            NavigationStack { PlacesView() }
-                .tabItem {
-                    Label("tab.places", systemImage: "map.fill")
+            }
+        }
+        .overlay {
+            GeometryReader { proxy in
+                let homeIndicator = proxy.safeAreaInsets.bottom
+                let lift: CGFloat = homeIndicator == 0 ? 8 : 0
+                FloatingTabBar(
+                    selection: router.selection,
+                    onTap: { router.tap($0) },
+                    onCapture: { Task { await capture.request() } }
+                )
+                .padding(.bottom, lift)
+                .background(alignment: .bottom) {
+                    TabBarScrim()
+                        .frame(height: FloatingTabBar.height + lift + 32 + homeIndicator)
+                        .offset(y: homeIndicator)
                 }
-
-            NavigationStack { InsightsView() }
-                .tabItem {
-                    Label("tab.insights", systemImage: "chart.bar.fill")
-                }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .tint(.accentColor)
         .fullScreenCover(isPresented: $quickCapture.showCamera) {
@@ -85,7 +100,7 @@ struct ContentView: View {
                     onSplit: { quickCapture.splitFromMerge(payload) },
                     onDismiss: { quickCapture.cancelCapture() }
                 )
-                .padding(.bottom, 70)
+                .padding(.bottom, FloatingTabBar.height + 16)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -112,6 +127,18 @@ struct ContentView: View {
     private func handleDeepLink(_ url: URL) {
         guard url.scheme == "placelore", url.host == "capture" else { return }
         Task { await capture.captureIgnoringTracking() }
+    }
+}
+
+private struct TabContent: View {
+    let tab: AppTab
+
+    var body: some View {
+        switch tab {
+        case .journal: JournalView()
+        case .places: PlacesView()
+        case .insights: InsightsView()
+        }
     }
 }
 

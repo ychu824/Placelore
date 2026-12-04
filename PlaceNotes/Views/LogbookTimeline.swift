@@ -55,6 +55,9 @@ struct LogbookTimeline: View {
         .task(id: visitRefreshKey) {
             viewModel.refresh(places: places, settings: settings)
         }
+        .onReturnToScreen {
+            viewModel.refresh(places: places, settings: settings)
+        }
         .onChange(of: settings.tripMinDistanceKm) { _, _ in
             viewModel.refresh(places: places, settings: settings)
         }

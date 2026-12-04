@@ -23,8 +23,14 @@ struct TrackingChip: View {
                     Text(remaining).font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .lineLimit(1)
+            .fixedSize()
+            // A bar item wider than the bar sends the navigation bar into a
+            // layout loop, so the chip stops growing where bar buttons do.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer()
         .sheet(isPresented: $showTrackingSheet) { trackingSheet }
         .alert("Location access needed", isPresented: Binding(
             get: { trackingViewModel.trackingManager.isPermissionDenied },

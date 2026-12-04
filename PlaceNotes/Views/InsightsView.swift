@@ -39,6 +39,9 @@ struct InsightsView: View {
         .onAppear {
             viewModel.generateReport(places: places)
         }
+        .onReturnToScreen {
+            viewModel.generateReport(places: places)
+        }
         .onChange(of: refreshKey) { _, _ in
             viewModel.generateReport(places: places)
         }

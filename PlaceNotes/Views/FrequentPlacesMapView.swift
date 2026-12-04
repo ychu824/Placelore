@@ -115,6 +115,10 @@ struct FrequentPlacesMapView: View {
             viewModel.refresh(places: places)
             rebuildAnnotations()
         }
+        .onReturnToScreen {
+            viewModel.refresh(places: places)
+            rebuildAnnotations()
+        }
         .onChange(of: placesDisplayKey) { _, _ in
             viewModel.refresh(places: places)
             rebuildAnnotations()

@@ -85,6 +85,7 @@ struct PlacesList: View {
                         .themeListRow()
                 }
                 .listStyle(.insetGrouped)
+                .contentMargins(.top, 8, for: .scrollContent)
                 .themeListGround()
             }
         }

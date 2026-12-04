@@ -15,10 +15,10 @@ struct PlacesView: View {
         ZStack {
             if shell.mapWasShown {
                 FrequentPlacesMapView()
-                    .shown(shell.mode == .map)
+                    .keptAlive(shown: shell.mode == .map)
             }
             PlacesList(searchText: searchText, showFilters: showFilters, filters: $filters)
-                .shown(shell.mode == .list)
+                .keptAlive(shown: shell.mode == .list)
         }
         .navigationTitle(Text("tab.places"))
         .navigationBarTitleDisplayMode(.inline)
@@ -53,15 +53,5 @@ struct PlacesView: View {
                 .pickerStyle(.segmented)
             }
         }
-    }
-}
-
-private extension View {
-    /// Keeps a mode's view alive while the other mode is on screen, so the
-    /// map does not rebuild or lose its camera.
-    func shown(_ isShown: Bool) -> some View {
-        opacity(isShown ? 1 : 0)
-            .allowsHitTesting(isShown)
-            .accessibilityHidden(!isShown)
     }
 }
