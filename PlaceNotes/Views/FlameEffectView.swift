@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Determines flame intensity tier based on qualified visit count.
-enum FlameIntensity {
+enum FlameIntensity: Comparable {
     case none
     case warm      // 5–9 visits: subtle single flame
     case hot       // 10–19 visits: moderate double flame
