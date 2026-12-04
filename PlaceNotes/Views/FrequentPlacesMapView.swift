@@ -241,10 +241,27 @@ struct ClusterItem: MapAnnotationItem {
         return "cluster-\(memberIDs)"
     }
 
-    /// The hottest member, not the sum: a cluster must never look hotter than
-    /// anything zooming in would reveal, nor cooler than the place it hides.
+    var totalVisits: Int {
+        rankings.reduce(0) { $0 + $1.totalVisits }
+    }
+
+    /// The two most-visited members; ties keep ranking order.
+    var leadingRankings: [PlaceRanking] {
+        rankings.enumerated()
+            .sorted { lhs, rhs in
+                lhs.element.totalVisits == rhs.element.totalVisits
+                    ? lhs.offset < rhs.offset
+                    : lhs.element.totalVisits > rhs.element.totalVisits
+            }
+            .prefix(2)
+            .map(\.element)
+    }
+
+    /// Follows the total because that is the number the pill shows. The total
+    /// is never below its largest member, so a hot place keeps its heat when
+    /// it merges into a cluster (#158).
     var flameIntensity: FlameIntensity {
-        rankings.map(\.mapFlameIntensity).max() ?? .none
+        FlameIntensity(visitCount: totalVisits)
     }
 }
 

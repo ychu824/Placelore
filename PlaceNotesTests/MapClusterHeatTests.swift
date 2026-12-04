@@ -41,11 +41,36 @@ final class MapClusterHeatTests: XCTestCase {
         XCTAssertEqual(cluster.flameIntensity, .blazing)
     }
 
-    func testClusterHeatDoesNotExceedHottestMember() {
-        // Four 4-visit places sum to 16, but zooming in would reveal no heat at
-        // all — the cluster must not promise more than its members show.
+    func testClusterTotalVisitsSumsItsMembers() {
+        XCTAssertEqual(makeCluster(visitCounts: [1, 21, 2, 6]).totalVisits, 30)
+    }
+
+    func testClusterHeatFollowsItsTotalVisits() {
+        // Four 4-visit places: the pill reads 16, so it is as hot as a single 16.
         let cluster = makeCluster(visitCounts: [4, 4, 4, 4])
+        XCTAssertEqual(cluster.totalVisits, 16)
+        XCTAssertEqual(cluster.flameIntensity, .hot)
+    }
+
+    func testClusterIsNeverCoolerThanItsHottestPlace() {
+        XCTAssertEqual(makeCluster(visitCounts: [21, 0]).flameIntensity, .blazing)
+        XCTAssertEqual(makeCluster(visitCounts: [0, 12]).flameIntensity, .hot)
+    }
+
+    func testClusterWithNoVisitsHasNoHeat() {
+        let cluster = makeCluster(visitCounts: [0, 0])
+        XCTAssertEqual(cluster.totalVisits, 0)
         XCTAssertEqual(cluster.flameIntensity, FlameIntensity.none)
+    }
+
+    func testLeadingRankingsAreTheTwoMostVisited() {
+        let cluster = makeCluster(visitCounts: [1, 21, 2, 6])
+        XCTAssertEqual(cluster.leadingRankings.map(\.place.name), ["Place 1", "Place 3"])
+    }
+
+    func testLeadingRankingsKeepRankingOrderOnTies() {
+        let cluster = makeCluster(visitCounts: [3, 3, 3])
+        XCTAssertEqual(cluster.leadingRankings.map(\.place.name), ["Place 0", "Place 1"])
     }
 
     func testClusterOfWarmAndHotPlacesIsHot() {
