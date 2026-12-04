@@ -122,6 +122,7 @@ struct HomeView: View {
                 handleScrollOffset(max(0, newOffset))
             }
         }
+        .background(.theme(.background))
         .overlay(alignment: .bottomTrailing) { captureButton }
     }
 
@@ -133,9 +134,9 @@ struct HomeView: View {
         Button(action: requestCapture) {
             Image(systemName: "camera.fill")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.theme(.onAccent))
                 .frame(width: 56, height: 56)
-                .background(.green.gradient, in: Circle())
+                .background(.theme(.accent), in: Circle())
                 .shadow(radius: 4, y: 2)
         }
         .buttonStyle(.plain)
@@ -166,7 +167,7 @@ struct HomeView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.5), lineWidth: 0.5))
+            .overlay(Capsule().stroke(.theme(.hairline), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
     }
@@ -181,7 +182,7 @@ struct HomeView: View {
 
     private var chipColor: Color {
         switch trackingViewModel.trackingManager.state.status {
-        case .active: return .green
+        case .active: return .theme(.accent)
         case .paused: return .orange
         case .disabled: return .secondary
         }

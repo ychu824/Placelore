@@ -42,6 +42,7 @@ struct LogbookView: View {
                         }
                     }
                     .listStyle(.insetGrouped)
+                    .themeListGround()
                     .id(refreshID)
                     .refreshable {
                         viewModel.refresh(places: places, settings: settings)
@@ -49,6 +50,7 @@ struct LogbookView: View {
                     }
                 }
             }
+            .background(.theme(.background))
             .navigationTitle("Logbook")
             .task(id: visitRefreshKey) {
                 viewModel.refresh(places: places, settings: settings)
@@ -105,8 +107,9 @@ struct LogbookView: View {
                     TripHeroCard(trip: trip)
                 }
                 .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                .listRowInsets(EdgeInsets())
             }
+            .listRowBackground(Color.clear)
         case .thisWeek(let visits):
             Section {
                 ForEach(Array(visits.enumerated()), id: \.element.id) { idx, visit in
@@ -118,6 +121,7 @@ struct LogbookView: View {
                     .foregroundStyle(.primary)
                     .textCase(nil)
             }
+            .themeListRow()
         case .earlier(let year, let month, let visits):
             Section {
                 ForEach(Array(visits.enumerated()), id: \.element.id) { idx, visit in
@@ -129,6 +133,7 @@ struct LogbookView: View {
                     .foregroundStyle(.primary)
                     .textCase(nil)
             }
+            .themeListRow()
         }
     }
 
@@ -166,7 +171,7 @@ struct LogbookView: View {
                 } label: {
                     Label("Map", systemImage: "map")
                 }
-                .tint(.blue)
+                .tint(Color.theme(.accent))
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button {

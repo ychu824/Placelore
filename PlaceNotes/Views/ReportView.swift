@@ -19,6 +19,7 @@ struct ReportView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 20)
                     }
+                    .background(.theme(.background))
                 } else {
                     ContentUnavailableView(
                         "No Report",
@@ -69,7 +70,7 @@ struct StatCard: View {
                 .font(.title3)
                 .foregroundStyle(Color.accentColor)
             Text(value)
-                .font(.headline)
+                .font(.themeNumeral(.title3))
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -77,8 +78,7 @@ struct StatCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
         .padding(.horizontal, 8)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .themeCard(radius: Theme.Radius.tile)
     }
 }
 
@@ -103,8 +103,7 @@ struct TimeOfDayChartView: View {
             .frame(height: 180)
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .themeCard(radius: Theme.Radius.tile)
     }
 }
 
@@ -147,7 +146,6 @@ struct TopPlacesSection: View {
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .themeCard(radius: Theme.Radius.tile)
     }
 }

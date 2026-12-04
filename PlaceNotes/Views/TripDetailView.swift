@@ -95,6 +95,7 @@ struct TripDetailView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
+        .background(.theme(.background))
         .id(refreshID)
         .navigationTitle(trip.title)
         .navigationBarTitleDisplayMode(.large)

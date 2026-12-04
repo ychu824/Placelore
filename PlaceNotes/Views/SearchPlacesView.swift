@@ -89,10 +89,13 @@ struct SearchPlacesView: View {
                 } else {
                     List(filteredPlaces, id: \.id) { place in
                         SearchPlaceRow(place: place, minStayMinutes: settings.minStayMinutes)
+                            .themeListRow()
                     }
                     .listStyle(.insetGrouped)
+                    .themeListGround()
                 }
             }
+            .background(.theme(.background))
             .navigationTitle("Search")
             .searchable(text: $searchText, prompt: "Name, category, city, or state")
             .toolbar {
@@ -143,7 +146,7 @@ struct SearchPlacesView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(.theme(.background))
     }
 }
 
@@ -178,8 +181,8 @@ private struct FilterChip: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(selection != nil ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill))
-            .foregroundStyle(selection != nil ? Color.accentColor : .primary)
+            .background(selection != nil ? Color.theme(.accent).opacity(0.15) : Color.theme(.fill))
+            .foregroundStyle(selection != nil ? Color.theme(.accent) : .primary)
             .clipShape(Capsule())
         }
     }

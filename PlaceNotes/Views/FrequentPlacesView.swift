@@ -78,13 +78,16 @@ struct FrequentPlacesView: View {
                                 }
                                 .tint(.purple)
                             }
+                            .themeListRow()
                         }
                     }
                     .listStyle(.insetGrouped)
+                    .themeListGround()
                     .id(isEditing)
                     .animation(.default, value: isEditing)
                 }
             }
+            .background(.theme(.background))
             .navigationTitle("Frequent Places")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
