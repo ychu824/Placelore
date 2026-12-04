@@ -11,6 +11,9 @@ enum ThemeColor: String, CaseIterable {
     case textPrimary = "ThemeTextPrimary"
     case textSecondary = "ThemeTextSecondary"
     case accent = "AccentColor"
+    /// For controls whose label the system draws in white (swipe actions,
+    /// the date picker's selected day); white fails on the dark `accent`.
+    case accentSolid = "ThemeAccentSolid"
     case onAccent = "ThemeOnAccent"
     case heatWarm = "ThemeHeatWarm"
     case heatHot = "ThemeHeatHot"

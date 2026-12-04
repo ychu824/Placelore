@@ -60,6 +60,7 @@ struct JournalEntryEditorView: View {
                     // Date
                     DatePicker("Date", selection: $entryDate, displayedComponents: [.date])
                         .datePickerStyle(.compact)
+                        .tint(.theme(.accentSolid))
 
                     Divider()
 

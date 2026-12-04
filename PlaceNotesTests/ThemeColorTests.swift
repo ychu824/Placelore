@@ -21,6 +21,7 @@ final class ThemeColorTests: XCTestCase {
         .textPrimary: Expected(light: 0x1C1C1E, dark: 0xE8EDF4),
         .textSecondary: Expected(light: 0x5E5E66, dark: 0x9AA7B8),
         .accent: Expected(light: 0x0A64D2, dark: 0x6FD3FF),
+        .accentSolid: Expected(light: 0x0A64D2, dark: 0x1F6FEB),
         .onAccent: Expected(light: 0xFFFFFF, dark: 0x07121C),
         .heatWarm: Expected(light: 0xF5A524, dark: 0xD9A441),
         .heatHot: Expected(light: 0xF97316, dark: 0xFF8A3D),
@@ -77,6 +78,13 @@ final class ThemeColorTests: XCTestCase {
             XCTAssertEqual(dark.alpha, expected.darkAlpha, accuracy: 0.005, "\(token) dark alpha")
             if expected.lightAlpha > 0 { XCTAssertEqual(light.hex, expected.light, "\(token) light") }
             if expected.darkAlpha > 0 { XCTAssertEqual(dark.hex, expected.dark, "\(token) dark") }
+        }
+    }
+
+    func testWhiteLabelsMeetContrastOnTheSolidAccent() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let ratio = contrast(0xFFFFFF, try rgba(.accentSolid, style).hex)
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "white on accentSolid, style \(style.rawValue)")
         }
     }
 

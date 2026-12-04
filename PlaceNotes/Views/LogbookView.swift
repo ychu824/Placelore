@@ -171,7 +171,7 @@ struct LogbookView: View {
                 } label: {
                     Label("Map", systemImage: "map")
                 }
-                .tint(Color.theme(.accent))
+                .tint(Color.theme(.accentSolid))
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button {
