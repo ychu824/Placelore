@@ -4,7 +4,7 @@ import UIKit
 
 struct HomeView: View {
     @EnvironmentObject var trackingViewModel: TrackingViewModel
-    @EnvironmentObject var quickCapture: QuickCaptureViewModel
+    @EnvironmentObject var capture: CaptureRequester
     @Environment(\.modelContext) private var modelContext
 
     @Query(sort: \JournalEntry.date, order: .reverse)
@@ -18,7 +18,6 @@ struct HomeView: View {
         var offset: CGFloat = 0
         var peakProgress: Double = 0
         var hapticArmed = true
-        var isCommitting = false
     }
     @State private var pull = PullTracker()
 
@@ -26,27 +25,17 @@ struct HomeView: View {
     @State private var pendingPlaceID: PersistentIdentifier?
 
     @State private var showTrackingSheet = false
-    @State private var showCameraPermissionAlert = false
-    @State private var showTrackingOffAlert = false
 
     private static let pullThreshold: CGFloat = 120
     private static let scrollSpaceName = "home-scroll"
 
     private var items: [HomePhotoItem] { HomePhotoFeed.flatten(allEntries) }
-    private var isTrackingActive: Bool {
-        trackingViewModel.trackingManager.state.status == .active
-    }
 
     var body: some View {
         NavigationStack {
             content
             .navigationBarHidden(true)
             .sheet(isPresented: $showTrackingSheet) { trackingSheet }
-            .alert("Camera access needed", isPresented: $showCameraPermissionAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Enable Camera access in Settings → Placelore to capture photos.")
-            }
             .alert("Location access needed", isPresented: Binding(
                 get: { trackingViewModel.trackingManager.isPermissionDenied },
                 set: { newValue in
@@ -64,21 +53,6 @@ struct HomeView: View {
                 }
             } message: {
                 Text("Placelore can't track your location until you allow access in Settings → Placelore → Location.")
-            }
-            .alert("Tracking is off", isPresented: $showTrackingOffAlert) {
-                Button("Turn On Tracking") {
-                    switch trackingViewModel.trackingManager.state.status {
-                    case .paused: trackingViewModel.resume()
-                    case .disabled: trackingViewModel.enable()
-                    case .active: break
-                    }
-                    attemptCapture()
-                }
-                Button("Log Anyway", role: .cancel) {
-                    attemptCapture()
-                }
-            } message: {
-                Text("Your location won't be tracked precisely. Turn tracking on for accurate place logging.")
             }
             .fullScreenCover(item: $selectedPhotoItem) { item in
                 HomePhotoViewer(item: item, pendingPlaceID: $pendingPlaceID)
@@ -131,7 +105,9 @@ struct HomeView: View {
     /// island collapsed, etc.). Mirrors the pull-to-capture gesture's behavior.
     @ViewBuilder
     private var captureButton: some View {
-        Button(action: requestCapture) {
+        Button {
+            Task { await capture.request() }
+        } label: {
             Image(systemName: "camera.fill")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(.theme(.onAccent))
@@ -143,14 +119,6 @@ struct HomeView: View {
         .padding(.trailing, 20)
         .padding(.bottom, 16)
         .accessibilityLabel("Capture photo")
-    }
-
-    private func requestCapture() {
-        if isTrackingActive {
-            attemptCapture()
-        } else {
-            showTrackingOffAlert = true
-        }
     }
 
     @ViewBuilder
@@ -206,53 +174,18 @@ struct HomeView: View {
 
         pull.peakProgress = max(pull.peakProgress, new)
 
-        if !pull.isCommitting,
-           pull.peakProgress >= 1.0,
+        if pull.peakProgress >= 1.0,
            new < old,
            new < 1.0 {
             let peakAtRelease = pull.peakProgress
             pull.peakProgress = 0
             if peakAtRelease >= 1.0 {
-                commit()
+                Task { await capture.request() }
             }
         }
 
         if new == 0 {
             pull.peakProgress = 0
-        }
-    }
-
-    private func commit() {
-        guard !pull.isCommitting else { return }
-        pull.isCommitting = true
-        if isTrackingActive {
-            Task {
-                let granted = await CameraPickerView.requestCameraPermission()
-                await MainActor.run {
-                    if granted {
-                        quickCapture.beginCapture()
-                    } else {
-                        showCameraPermissionAlert = true
-                    }
-                    pull.isCommitting = false
-                }
-            }
-        } else {
-            pull.isCommitting = false
-            showTrackingOffAlert = true
-        }
-    }
-
-    private func attemptCapture() {
-        Task {
-            let granted = await CameraPickerView.requestCameraPermission()
-            await MainActor.run {
-                if granted {
-                    quickCapture.beginCapture()
-                } else {
-                    showCameraPermissionAlert = true
-                }
-            }
         }
     }
 

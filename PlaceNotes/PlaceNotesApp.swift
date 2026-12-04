@@ -14,6 +14,7 @@ struct PlaceNotesApp: App {
     let feedbackUploadScheduler: PredictionFeedbackUploadScheduler
     let trackingViewModel: TrackingViewModel
     let quickCaptureViewModel: QuickCaptureViewModel
+    let captureRequester: CaptureRequester
 
     init() {
         // Use separate stores so debug mock data never leaks into release
@@ -79,11 +80,25 @@ struct PlaceNotesApp: App {
         // Built once here — building them in `body` would hand out fresh
         // instances (and reset in-flight capture state) every time a settings
         // change re-evaluates the scene.
-        self.trackingViewModel = TrackingViewModel(trackingManager: trackingManager)
-        self.quickCaptureViewModel = QuickCaptureViewModel(
+        let trackingViewModel = TrackingViewModel(trackingManager: trackingManager)
+        self.trackingViewModel = trackingViewModel
+        let quickCaptureViewModel = QuickCaptureViewModel(
             oneShot: LocationOneShot(),
             context: container.mainContext,
             locationManager: locationManager
+        )
+        self.quickCaptureViewModel = quickCaptureViewModel
+        self.captureRequester = CaptureRequester(
+            trackingStatus: { trackingManager.state.status },
+            applyTrackingFix: { fix in
+                switch fix {
+                case .resume: trackingViewModel.resume()
+                case .enable: trackingViewModel.enable()
+                case .none: break
+                }
+            },
+            cameraPermission: { await CameraPickerView.requestCameraPermission() },
+            beginCapture: { quickCaptureViewModel.beginCapture() }
         )
 
         // Mirror tracking state into the Dynamic Island capture Live Activity.
@@ -113,6 +128,7 @@ struct PlaceNotesApp: App {
                 .environmentObject(locationManager)
                 .environmentObject(trackingViewModel)
                 .environmentObject(quickCaptureViewModel)
+                .environmentObject(captureRequester)
                 .preferredColorScheme(settings.appearanceMode.colorScheme)
                 .onAppear {
                     NotificationManager.shared.requestAuthorization()
