@@ -14,6 +14,7 @@ struct LogbookView: View {
     @State private var showDeleteConfirmation = false
     @State private var refreshID = UUID()
     @State private var trajectoryDay: Date?
+    @State private var selectedTrip: Trip?
 
     /// Re-runs the refresh when a visit is added anywhere — keying on
     /// `places.count` alone misses new visits at already-known places.
@@ -67,6 +68,9 @@ struct LogbookView: View {
             .navigationDestination(item: $trajectoryDay) { day in
                 DayTrajectoryView(day: day)
             }
+            .navigationDestination(item: $selectedTrip) { trip in
+                TripDetailView(trip: trip)
+            }
             .sheet(item: $visitForFeedback) { visit in
                 AlternativePlacePicker(visit: visit) {
                     viewModel.refresh(places: places, settings: settings)
@@ -101,8 +105,9 @@ struct LogbookView: View {
         switch section {
         case .trip(let trip):
             Section {
-                NavigationLink {
-                    TripDetailView(trip: trip)
+                // A NavigationLink row draws its chevron outside the card.
+                Button {
+                    selectedTrip = trip
                 } label: {
                     TripHeroCard(trip: trip)
                 }
