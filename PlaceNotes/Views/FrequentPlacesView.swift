@@ -204,7 +204,7 @@ struct PlaceRankingRow: View {
                 Text(DurationText.short(minutes: ranking.totalMinutes))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                FlameIndicatorView(intensity: FlameIntensity(visitCount: ranking.qualifiedStays))
+                HeatChip(intensity: FlameIntensity(visitCount: ranking.qualifiedStays))
             }
         }
         .padding(.vertical, 2)

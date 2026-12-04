@@ -291,48 +291,19 @@ extension PlaceRanking {
 /// same at every zoom level.
 private struct HeatCapsuleStyle: ViewModifier {
     let intensity: FlameIntensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 
-    private var borderGradient: LinearGradient {
-        let colors: [Color]
-        switch intensity {
-        case .none:
-            colors = [.white.opacity(0.6), .white.opacity(0.6)]
-        case .warm:
-            colors = [Color(red: 1.0, green: 0.8, blue: 0.4), .orange]
-        case .hot:
-            colors = [.orange, Color(red: 1.0, green: 0.42, blue: 0)]
-        case .blazing:
-            colors = [.orange, .red, Color(red: 0.78, green: 0, blue: 0)]
-        }
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    private var pulses: Bool {
+        HeatMotion.pulses(intensity, reduceMotion: reduceMotion)
     }
 
-    private var borderWidth: CGFloat {
-        intensity == .none ? 1 : 2
-    }
-
-    private var fillGradient: LinearGradient {
-        let colors: [Color]
+    private var glowOpacity: Double {
         switch intensity {
-        case .none:
-            colors = [.clear, .clear]
-        case .warm:
-            colors = [Color.yellow.opacity(0.30), Color.orange.opacity(0.35)]
-        case .hot:
-            colors = [Color.orange.opacity(0.40), Color(red: 1.0, green: 0.42, blue: 0).opacity(0.45)]
-        case .blazing:
-            colors = [Color.orange.opacity(0.45), Color.red.opacity(0.55)]
-        }
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    private var glowColor: Color {
-        switch intensity {
-        case .none:    return .clear
-        case .warm:    return .orange.opacity(0.45)
-        case .hot:     return .orange.opacity(0.60)
-        case .blazing: return .red.opacity(0.65)
+        case .none:    return 0
+        case .warm:    return 0.45
+        case .hot:     return 0.60
+        case .blazing: return 0.65
         }
     }
 
@@ -346,22 +317,27 @@ private struct HeatCapsuleStyle: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
-            .background(
-                Capsule()
-                    .fill(.ultraThinMaterial)
-                    .overlay(Capsule().fill(fillGradient))
-            )
-            .overlay(Capsule().strokeBorder(borderGradient, lineWidth: borderWidth))
-            .shadow(color: glowColor, radius: glowRadius)
+        let palette = intensity.palette
+        return content
+            .background(Capsule().fill(.theme(palette?.fill ?? .surface)))
+            .overlay(Capsule().strokeBorder(.theme(palette?.edge ?? .hairline), lineWidth: palette == nil ? 1 : 2))
+            .shadow(color: .theme(palette?.edge ?? .cardBorder).opacity(glowOpacity), radius: glowRadius)
             .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
             .scaleEffect(pulse ? 1.04 : 1.0)
-            .onAppear {
-                guard intensity == .blazing else { return }
-                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
-                    pulse = true
-                }
+            .onAppear { updatePulse() }
+            .onChange(of: pulses) { updatePulse() }
+    }
+
+    private func updatePulse() {
+        if pulses {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+                pulse = true
             }
+        } else {
+            withAnimation(.default) {
+                pulse = false
+            }
+        }
     }
 }
 
@@ -375,12 +351,12 @@ struct PlaceAnnotationView: View {
 
             if ranking.totalVisits > 0 {
                 Circle()
-                    .fill(.black.opacity(0.3))
+                    .fill(Color.theme(.textSecondary).opacity(0.5))
                     .frame(width: 4, height: 4)
 
                 Text("\(ranking.totalVisits)")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .font(.themeNumeral(.subheadline))
+                    .foregroundStyle(.theme(ranking.mapFlameIntensity.palette?.text ?? .textPrimary))
             }
         }
         .padding(.vertical, 8)
@@ -411,12 +387,12 @@ struct ClusterAnnotationView: View {
 
             if cluster.totalVisits > 0 {
                 Circle()
-                    .fill(.black.opacity(0.3))
+                    .fill(Color.theme(.textSecondary).opacity(0.5))
                     .frame(width: 4, height: 4)
 
                 Text("\(cluster.totalVisits)")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .font(.themeNumeral(.subheadline))
+                    .foregroundStyle(.theme(cluster.flameIntensity.palette?.text ?? .textPrimary))
             }
         }
         .padding(.vertical, 8)
