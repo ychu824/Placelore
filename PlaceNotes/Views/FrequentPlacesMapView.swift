@@ -14,6 +14,8 @@ struct FrequentPlacesMapView: View {
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var cachedAnnotations: [any MapAnnotationItem] = []
     @State private var showTrackingAlert = false
+    @State private var listedCluster: ClusterItem?
+    @State private var pendingPlace: Place?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -26,7 +28,12 @@ struct FrequentPlacesMapView: View {
                     ForEach(cachedAnnotations, id: \.id) { item in
                         if let cluster = item as? ClusterItem {
                             Annotation("", coordinate: cluster.coordinate) {
-                                ClusterAnnotationView(cluster: cluster)
+                                Button {
+                                    handleClusterTap(cluster)
+                                } label: {
+                                    ClusterAnnotationView(cluster: cluster)
+                                }
+                                .buttonStyle(.plain)
                             }
                         } else if let single = item as? SingleItem {
                             Annotation(single.ranking.place.displayName, coordinate: single.coordinate) {
@@ -91,6 +98,16 @@ struct FrequentPlacesMapView: View {
                 }
                 .presentationDetents([.medium])
             }
+            .sheet(item: $listedCluster, onDismiss: {
+                selectedPlace = pendingPlace
+                pendingPlace = nil
+            }) { cluster in
+                ClusterPlacesSheet(rankings: cluster.rankings) { place in
+                    pendingPlace = place
+                    listedCluster = nil
+                }
+                .presentationDetents([.medium])
+            }
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
             .task {
@@ -146,7 +163,7 @@ struct FrequentPlacesMapView: View {
         let rankings = mapRankings()
         let newAnnotations: [any MapAnnotationItem]
         if let region = visibleRegion {
-            let clusterRadius = region.span.latitudeDelta * 0.08
+            let clusterRadius = region.span.latitudeDelta * MapClustering.radiusFactor
             newAnnotations = clusterItems(from: rankings, radius: clusterRadius)
         } else {
             newAnnotations = rankings.map { SingleItem(ranking: $0) }
@@ -162,39 +179,29 @@ struct FrequentPlacesMapView: View {
     }
 
     private func clusterItems(from rankings: [PlaceRanking], radius: Double) -> [any MapAnnotationItem] {
-        var used = Set<UUID>()
-        var result: [any MapAnnotationItem] = []
-
-        for ranking in rankings {
-            guard !used.contains(ranking.id) else { continue }
-
-            // Find nearby rankings within cluster radius
-            var group = [ranking]
-            used.insert(ranking.id)
-
-            for other in rankings {
-                guard !used.contains(other.id) else { continue }
-                let latDiff = abs(ranking.place.latitude - other.place.latitude)
-                let lonDiff = abs(ranking.place.longitude - other.place.longitude)
-                if latDiff < radius && lonDiff < radius {
-                    group.append(other)
-                    used.insert(other.id)
-                }
-            }
-
+        MapClustering.groups(of: rankings, radius: radius) { $0.place.coordinate }.map { group in
             if group.count == 1 {
-                result.append(SingleItem(ranking: ranking))
-            } else {
-                let avgLat = group.reduce(0.0) { $0 + $1.place.latitude } / Double(group.count)
-                let avgLon = group.reduce(0.0) { $0 + $1.place.longitude } / Double(group.count)
-                result.append(ClusterItem(
-                    coordinate: CLLocationCoordinate2D(latitude: avgLat, longitude: avgLon),
-                    rankings: group
-                ))
+                return SingleItem(ranking: group[0])
             }
+            let averageLatitude = group.reduce(0.0) { $0 + $1.place.latitude } / Double(group.count)
+            let averageLongitude = group.reduce(0.0) { $0 + $1.place.longitude } / Double(group.count)
+            return ClusterItem(
+                coordinate: CLLocationCoordinate2D(latitude: averageLatitude, longitude: averageLongitude),
+                rankings: group
+            )
         }
+    }
 
-        return result
+    private func handleClusterTap(_ cluster: ClusterItem) {
+        let coordinates = cluster.rankings.map { $0.place.coordinate }
+        switch MapClustering.tapAction(for: coordinates, visible: visibleRegion) {
+        case .zoom(let region):
+            withAnimation {
+                cameraPosition = .region(region)
+            }
+        case .list:
+            listedCluster = cluster
+        }
     }
 
     private func goToCurrentLocation() {
@@ -245,16 +252,8 @@ struct ClusterItem: MapAnnotationItem {
         rankings.reduce(0) { $0 + $1.totalVisits }
     }
 
-    /// The two most-visited members; ties keep ranking order.
     var leadingRankings: [PlaceRanking] {
-        rankings.enumerated()
-            .sorted { lhs, rhs in
-                lhs.element.totalVisits == rhs.element.totalVisits
-                    ? lhs.offset < rhs.offset
-                    : lhs.element.totalVisits > rhs.element.totalVisits
-            }
-            .prefix(2)
-            .map(\.element)
+        Array(rankings.mostVisitedFirst.prefix(2))
     }
 
     /// Follows the total because that is the number the pill shows. The total
@@ -262,6 +261,20 @@ struct ClusterItem: MapAnnotationItem {
     /// it merges into a cluster (#158).
     var flameIntensity: FlameIntensity {
         FlameIntensity(visitCount: totalVisits)
+    }
+}
+
+extension Array where Element == PlaceRanking {
+    /// Ties keep their current order, so the result does not reshuffle
+    /// between rebuilds.
+    var mostVisitedFirst: [PlaceRanking] {
+        enumerated()
+            .sorted { lhs, rhs in
+                lhs.element.totalVisits == rhs.element.totalVisits
+                    ? lhs.offset < rhs.offset
+                    : lhs.element.totalVisits > rhs.element.totalVisits
+            }
+            .map(\.element)
     }
 }
 
@@ -381,7 +394,13 @@ struct ClusterAnnotationView: View {
     let cluster: ClusterItem
 
     private var topEmojis: String {
-        cluster.rankings.prefix(2).map { $0.place.emoji }.joined()
+        cluster.leadingRankings.map { $0.place.emoji }.joined()
+    }
+
+    private var accessibilityText: String {
+        let places = String(localized: "\(cluster.rankings.count) places")
+        let visits = String(localized: "\(cluster.totalVisits) visits")
+        return "\(places), \(visits)"
     }
 
     var body: some View {
@@ -390,18 +409,22 @@ struct ClusterAnnotationView: View {
                 .font(.system(size: 18))
                 .tracking(-2)
 
-            Circle()
-                .fill(.black.opacity(0.3))
-                .frame(width: 4, height: 4)
+            if cluster.totalVisits > 0 {
+                Circle()
+                    .fill(.black.opacity(0.3))
+                    .frame(width: 4, height: 4)
 
-            Text("\(cluster.rankings.count)")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(.primary)
+                Text("\(cluster.totalVisits)")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.primary)
+            }
         }
         .padding(.vertical, 8)
         .padding(.leading, 10)
-        .padding(.trailing, 14)
+        .padding(.trailing, cluster.totalVisits > 0 ? 14 : 10)
         .modifier(HeatCapsuleStyle(intensity: cluster.flameIntensity))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
     }
 }
 
