@@ -34,6 +34,14 @@ struct JournalView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 TrackingChip()
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("Settings")
+            }
         }
         .overlay(alignment: .bottomTrailing) { captureButton }
     }

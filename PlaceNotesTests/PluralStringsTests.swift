@@ -39,4 +39,16 @@ final class PluralStringsTests: XCTestCase {
         XCTAssertEqual(text("\(5) days"), "5 天")
         XCTAssertEqual(text("since \("2026年12月")"), "自 2026年12月 起")
     }
+
+    func testStaysUsesPluralVariants() throws {
+        let en = try bundle("en")
+        let zh = try bundle("zh-Hans")
+        func text(_ value: String.LocalizationValue, _ bundle: Bundle, _ identifier: String) -> String {
+            String(localized: value, bundle: bundle, locale: Locale(identifier: identifier))
+        }
+        XCTAssertEqual(text("\(0) stays", en, "en"), "0 stays")
+        XCTAssertEqual(text("\(1) stays", en, "en"), "1 stay")
+        XCTAssertEqual(text("\(2) stays", en, "en"), "2 stays")
+        XCTAssertEqual(text("\(2) stays", zh, "zh-Hans"), "2 次停留")
+    }
 }

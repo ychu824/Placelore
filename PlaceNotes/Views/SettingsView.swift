@@ -51,284 +51,282 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Button {
-                        minStayInputText = "\(settings.minStayMinutes)"
-                        showMinStayInput = true
-                    } label: {
-                        HStack {
-                            Text("Minimum Stay")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text("\(settings.minStayMinutes) min")
-                                .font(.body.bold())
-                                .foregroundStyle(Color.accentColor)
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                } header: {
-                    Text("Stay Threshold")
-                } footer: {
-                    Text("Controls both when a visit is recorded and which visits count as qualified stays. A lower value records more places but may include brief stops.")
-                }
-                .themeListRow()
-
-                Section {
-                    ForEach(Array(settings.milestoneVisitCounts), id: \.self) { count in
-                        HStack {
-                            Image(systemName: "bell.fill")
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 24)
-                            Text("Visit #\(count)")
-                        }
-                    }
-                } header: {
-                    Text("Milestone Notifications")
-                } footer: {
-                    Text("You'll be notified when any place reaches these visit counts.")
-                }
-                .themeListRow()
-
-                Section {
-                    Picker("Appearance", selection: $settings.appearanceMode) {
-                        ForEach(AppearanceMode.allCases) { mode in
-                            Text(mode.label).tag(mode)
-                        }
-                    }
-
-                    NavigationLink {
-                        AppIconPickerView()
-                    } label: {
-                        HStack {
-                            Text("App Icon")
-                            Spacer()
-                            Text(AppIconManager.currentOption.displayName)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                } header: {
-                    Text("Appearance")
-                } footer: {
-                    Text("System matches your device's Light/Dark setting.")
-                }
-                .themeListRow()
-
-                Section("Tracking Status") {
-                    LabeledContent("Status", value: trackingViewModel.statusText)
-
-                    if let remaining = trackingViewModel.pauseTimeRemainingText {
-                        LabeledContent("Resumes", value: remaining)
+        Form {
+            Section {
+                Button {
+                    minStayInputText = "\(settings.minStayMinutes)"
+                    showMinStayInput = true
+                } label: {
+                    HStack {
+                        Text("Minimum Stay")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text("\(settings.minStayMinutes) min")
+                            .font(.body.bold())
+                            .foregroundStyle(Color.accentColor)
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
                     }
                 }
-                .themeListRow()
+            } header: {
+                Text("Stay Threshold")
+            } footer: {
+                Text("Controls both when a visit is recorded and which visits count as qualified stays. A lower value records more places but may include brief stops.")
+            }
+            .themeListRow()
 
-                Section {
-                    LabeledContent("Places", value: "\(places.count)")
-                    LabeledContent("Visits", value: "\(visitCount)")
-                    LabeledContent("Total Tracked Time", value: totalTrackedTimeText)
-                    LabeledContent("Storage Used", value: storageSizeText)
-                        .onAppear { refreshDataCounts() }
-                        .onChange(of: places.count) { refreshDataCounts() }
-                } header: {
-                    Text("Data Storage")
-                } footer: {
-                    if settings.predictionFeedbackEnabled {
-                        Text("Places and visits are stored on-device. Prediction feedback may be uploaded in batches to improve place matching.")
-                    } else {
-                        Text("Places and visits are stored on-device.")
+            Section {
+                ForEach(Array(settings.milestoneVisitCounts), id: \.self) { count in
+                    HStack {
+                        Image(systemName: "bell.fill")
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 24)
+                        Text("Visit #\(count)")
                     }
                 }
-                .themeListRow()
+            } header: {
+                Text("Milestone Notifications")
+            } footer: {
+                Text("You'll be notified when any place reaches these visit counts.")
+            }
+            .themeListRow()
 
-                Section {
-                    LabeledContent("Journal Photos", value: "\(journalPhotoCount)")
-                    Button {
-                        showSaveAllPhotosConfirmation = true
-                    } label: {
-                        HStack {
-                            Text("Save All to Photos")
-                            Spacer()
-                            if photoSaveViewModel.isSaving {
-                                ProgressView()
-                            }
-                        }
+            Section {
+                Picker("Appearance", selection: $settings.appearanceMode) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
                     }
-                    .disabled(journalPhotoCount == 0 || photoSaveViewModel.isSaving)
-                } header: {
-                    Text("Photos")
-                } footer: {
-                    Text("Adds a copy of each journal photo to the Photos app, using its entry's date and place when available.")
                 }
-                .themeListRow()
-                .onAppear { refreshJournalPhotoCount() }
 
-                Section {
-                    LabeledContent("Samples Collected", value: "\(rawSampleCount)")
-                    Button {
-                        retentionInputText = "\(settings.rawLocationRetentionDays)"
-                        showRetentionInput = true
-                    } label: {
-                        HStack {
-                            Text("Retention Period")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text("\(settings.rawLocationRetentionDays) days")
-                                .font(.body.bold())
-                                .foregroundStyle(Color.accentColor)
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
+                NavigationLink {
+                    AppIconPickerView()
+                } label: {
+                    HStack {
+                        Text("App Icon")
+                        Spacer()
+                        Text(AppIconManager.currentOption.displayName)
+                            .foregroundStyle(.secondary)
                     }
-                    Button("Export CSV") {
-                        exportRawSamples()
-                    }
-                    .disabled(rawSampleCount == 0)
-                } header: {
-                    Text("Raw Location Data")
-                } footer: {
-                    Text("Raw GPS samples are stored for ST-DBSCAN analysis and deleted automatically after the retention period.")
                 }
-                .themeListRow()
-                .onAppear { refreshRawSampleCount() }
+            } header: {
+                Text("Appearance")
+            } footer: {
+                Text("System matches your device's Light/Dark setting.")
+            }
+            .themeListRow()
 
-                #if DEBUG
+            Section("Tracking Status") {
+                LabeledContent("Status", value: trackingViewModel.statusText)
+
+                if let remaining = trackingViewModel.pauseTimeRemainingText {
+                    LabeledContent("Resumes", value: remaining)
+                }
+            }
+            .themeListRow()
+
+            Section {
+                LabeledContent("Places", value: "\(places.count)")
+                LabeledContent("Visits", value: "\(visitCount)")
+                LabeledContent("Total Tracked Time", value: totalTrackedTimeText)
+                LabeledContent("Storage Used", value: storageSizeText)
+                    .onAppear { refreshDataCounts() }
+                    .onChange(of: places.count) { refreshDataCounts() }
+            } header: {
+                Text("Data Storage")
+            } footer: {
                 if settings.predictionFeedbackEnabled {
-                    Section {
-                        LabeledContent("Feedback Collected", value: "\(feedbackRecords.count)")
-                        LabeledContent("Predicted Correctly", value: feedbackPrecisionText)
-                        LabeledContent("Pending Upload", value: "\(pendingFeedbackUploadCount)")
-                        Button("Export Feedback CSV") {
-                            exportFeedback()
-                        }
-                        .disabled(feedbackRecords.isEmpty)
-                    } header: {
-                        Text("Prediction Feedback")
-                    } footer: {
-                        Text("Your “correct / wrong” verdicts on recorded places are logged here. Uploads happen automatically in batches; CSV export is for local debugging.")
-                    }
-                    .themeListRow()
+                    Text("Places and visits are stored on-device. Prediction feedback may be uploaded in batches to improve place matching.")
+                } else {
+                    Text("Places and visits are stored on-device.")
                 }
-                #endif
+            }
+            .themeListRow()
 
-                Section {
-                    Button(role: .destructive) {
-                        showClearDataConfirmation = true
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Text("Delete All Data")
-                            Spacer()
+            Section {
+                LabeledContent("Journal Photos", value: "\(journalPhotoCount)")
+                Button {
+                    showSaveAllPhotosConfirmation = true
+                } label: {
+                    HStack {
+                        Text("Save All to Photos")
+                        Spacer()
+                        if photoSaveViewModel.isSaving {
+                            ProgressView()
                         }
                     }
-                    .disabled(places.isEmpty && visitCount == 0 && feedbackRecords.isEmpty && rawSampleCount == 0)
                 }
-                .themeListRow()
+                .disabled(journalPhotoCount == 0 || photoSaveViewModel.isSaving)
+            } header: {
+                Text("Photos")
+            } footer: {
+                Text("Adds a copy of each journal photo to the Photos app, using its entry's date and place when available.")
+            }
+            .themeListRow()
+            .onAppear { refreshJournalPhotoCount() }
 
-                Section("About") {
-                    LabeledContent("Version", value: appVersion)
-                }
-                .themeListRow()
-
-                #if DEBUG
-                Section {
-                    Toggle("Prediction Feedback Enabled", isOn: $settings.predictionFeedbackEnabled)
-                } footer: {
-                    Text("Master switch for the place-prediction feedback feature (verdict UI, local recording, and Azure uploads). Off by default while the pipeline is paused.")
-                }
-                .themeListRow()
-
-                Section {
-                    Button("Seed Sample Trajectory") {
-                        DebugSeed.seedSampleTrajectories(in: modelContext)
-                        refreshRawSampleCount()
-                        refreshDataCounts()
+            Section {
+                LabeledContent("Samples Collected", value: "\(rawSampleCount)")
+                Button {
+                    retentionInputText = "\(settings.rawLocationRetentionDays)"
+                    showRetentionInput = true
+                } label: {
+                    HStack {
+                        Text("Retention Period")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text("\(settings.rawLocationRetentionDays) days")
+                            .font(.body.bold())
+                            .foregroundStyle(Color.accentColor)
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
                     }
-                    Button("Seed Open Visit") {
-                        DebugSeed.seedOpenVisitNow(in: modelContext)
-                        refreshRawSampleCount()
-                        refreshDataCounts()
-                    }
-                    Button(role: .destructive) {
-                        DebugSeed.clearAllData(in: modelContext)
-                        refreshJournalPhotoCount()
-                        refreshRawSampleCount()
-                        refreshDataCounts()
-                    } label: {
-                        Text("Clear All Data (Debug)")
-                    }
-                } header: {
-                    Text("Debug")
-                } footer: {
-                    Text("Seeds 4 days of synthetic trajectory data anchored to today: golden path, samples-but-no-visits, visits-but-no-samples, and a >10 min phone-off gap. All samples marked accepted to demonstrate the feature.")
                 }
-                .themeListRow()
-                #endif
-            }
-            .themeListGround()
-            .navigationTitle("Settings")
-            .alert("Delete All Data?", isPresented: $showClearDataConfirmation) {
-                Button("Delete All", role: .destructive) {
-                    clearAllData()
+                Button("Export CSV") {
+                    exportRawSamples()
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This will permanently delete all \(places.count) places, \(visitCount) visits, and every raw location sample. This cannot be undone.")
+                .disabled(rawSampleCount == 0)
+            } header: {
+                Text("Raw Location Data")
+            } footer: {
+                Text("Raw GPS samples are stored for ST-DBSCAN analysis and deleted automatically after the retention period.")
             }
-            .confirmationDialog(
-                "Save \(journalPhotoCount) photos to your Photos library?",
-                isPresented: $showSaveAllPhotosConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button("Save All to Photos") {
-                    saveAllPhotosToLibrary()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Photos you've already saved will be duplicated.")
-            }
-            .saveToPhotosAlert(photoSaveViewModel)
-            .alert("Set Minimum Stay", isPresented: $showMinStayInput) {
-                TextField("Minutes", text: $minStayInputText)
-                    .keyboardType(.numberPad)
+            .themeListRow()
+            .onAppear { refreshRawSampleCount() }
 
-                Button("Apply") {
-                    applyMinStay()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Enter the minimum number of minutes a visit must last to be recorded (1–1440).\n\nCurrently set to \(settings.minStayMinutes) min.")
-            }
-            .alert("Set Retention Period", isPresented: $showRetentionInput) {
-                TextField("Days", text: $retentionInputText)
-                    .keyboardType(.numberPad)
-
-                Button("Apply") {
-                    applyRetentionDays()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Raw GPS samples older than this many days will be deleted automatically (1–365).\n\nCurrently set to \(settings.rawLocationRetentionDays) days.")
-            }
-            .fileExporter(
-                isPresented: $showExporter,
-                document: CSVFile(data: exportData),
-                contentType: .commaSeparatedText,
-                defaultFilename: "location_samples_\(formattedDate())"
-            ) { _ in }
             #if DEBUG
-            .fileExporter(
-                isPresented: $showFeedbackExporter,
-                document: CSVFile(data: feedbackExportData),
-                contentType: .commaSeparatedText,
-                defaultFilename: "prediction_feedback_\(formattedDate())"
-            ) { _ in }
+            if settings.predictionFeedbackEnabled {
+                Section {
+                    LabeledContent("Feedback Collected", value: "\(feedbackRecords.count)")
+                    LabeledContent("Predicted Correctly", value: feedbackPrecisionText)
+                    LabeledContent("Pending Upload", value: "\(pendingFeedbackUploadCount)")
+                    Button("Export Feedback CSV") {
+                        exportFeedback()
+                    }
+                    .disabled(feedbackRecords.isEmpty)
+                } header: {
+                    Text("Prediction Feedback")
+                } footer: {
+                    Text("Your “correct / wrong” verdicts on recorded places are logged here. Uploads happen automatically in batches; CSV export is for local debugging.")
+                }
+                .themeListRow()
+            }
+            #endif
+
+            Section {
+                Button(role: .destructive) {
+                    showClearDataConfirmation = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text("Delete All Data")
+                        Spacer()
+                    }
+                }
+                .disabled(places.isEmpty && visitCount == 0 && feedbackRecords.isEmpty && rawSampleCount == 0)
+            }
+            .themeListRow()
+
+            Section("About") {
+                LabeledContent("Version", value: appVersion)
+            }
+            .themeListRow()
+
+            #if DEBUG
+            Section {
+                Toggle("Prediction Feedback Enabled", isOn: $settings.predictionFeedbackEnabled)
+            } footer: {
+                Text("Master switch for the place-prediction feedback feature (verdict UI, local recording, and Azure uploads). Off by default while the pipeline is paused.")
+            }
+            .themeListRow()
+
+            Section {
+                Button("Seed Sample Trajectory") {
+                    DebugSeed.seedSampleTrajectories(in: modelContext)
+                    refreshRawSampleCount()
+                    refreshDataCounts()
+                }
+                Button("Seed Open Visit") {
+                    DebugSeed.seedOpenVisitNow(in: modelContext)
+                    refreshRawSampleCount()
+                    refreshDataCounts()
+                }
+                Button(role: .destructive) {
+                    DebugSeed.clearAllData(in: modelContext)
+                    refreshJournalPhotoCount()
+                    refreshRawSampleCount()
+                    refreshDataCounts()
+                } label: {
+                    Text("Clear All Data (Debug)")
+                }
+            } header: {
+                Text("Debug")
+            } footer: {
+                Text("Seeds 4 days of synthetic trajectory data anchored to today: golden path, samples-but-no-visits, visits-but-no-samples, and a >10 min phone-off gap. All samples marked accepted to demonstrate the feature.")
+            }
+            .themeListRow()
             #endif
         }
+        .themeListGround()
+        .navigationTitle("Settings")
+        .alert("Delete All Data?", isPresented: $showClearDataConfirmation) {
+            Button("Delete All", role: .destructive) {
+                clearAllData()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently delete all \(places.count) places, \(visitCount) visits, and every raw location sample. This cannot be undone.")
+        }
+        .confirmationDialog(
+            "Save \(journalPhotoCount) photos to your Photos library?",
+            isPresented: $showSaveAllPhotosConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Save All to Photos") {
+                saveAllPhotosToLibrary()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Photos you've already saved will be duplicated.")
+        }
+        .saveToPhotosAlert(photoSaveViewModel)
+        .alert("Set Minimum Stay", isPresented: $showMinStayInput) {
+            TextField("Minutes", text: $minStayInputText)
+                .keyboardType(.numberPad)
+
+            Button("Apply") {
+                applyMinStay()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Enter the minimum number of minutes a visit must last to be recorded (1–1440).\n\nCurrently set to \(settings.minStayMinutes) min.")
+        }
+        .alert("Set Retention Period", isPresented: $showRetentionInput) {
+            TextField("Days", text: $retentionInputText)
+                .keyboardType(.numberPad)
+
+            Button("Apply") {
+                applyRetentionDays()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Raw GPS samples older than this many days will be deleted automatically (1–365).\n\nCurrently set to \(settings.rawLocationRetentionDays) days.")
+        }
+        .fileExporter(
+            isPresented: $showExporter,
+            document: CSVFile(data: exportData),
+            contentType: .commaSeparatedText,
+            defaultFilename: "location_samples_\(formattedDate())"
+        ) { _ in }
+        #if DEBUG
+        .fileExporter(
+            isPresented: $showFeedbackExporter,
+            document: CSVFile(data: feedbackExportData),
+            contentType: .commaSeparatedText,
+            defaultFilename: "prediction_feedback_\(formattedDate())"
+        ) { _ in }
+        #endif
     }
 
     #if DEBUG

@@ -12,6 +12,19 @@ final class ShellStringsTests: XCTestCase {
         ("List", "List", "列表"),
         ("Map", "Map", "地图"),
         ("Filters", "Filters", "筛选"),
+        ("tab.insights", "Insights", "回顾"),
+        ("Settings", "Settings", "设置"),
+        ("Places visited", "Places visited", "去过的地点"),
+        ("Total Visits", "Total Visits", "总到访"),
+        ("Total Time", "Total Time", "总时长"),
+        ("Most Active", "Most Active", "最活跃时段"),
+        ("Visits by Time of Day", "Visits by Time of Day", "各时段到访"),
+        ("No visits this month", "No visits this month", "本月还没有到访"),
+        (
+            "Your month in review appears here once you have visited a place.",
+            "Your month in review appears here once you have visited a place.",
+            "到访地点后，这里会显示本月回顾。"
+        ),
     ]
 
     private func bundle(_ language: String) throws -> Bundle {

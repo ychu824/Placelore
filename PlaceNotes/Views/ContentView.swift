@@ -19,9 +19,9 @@ struct ContentView: View {
                     Label("tab.places", systemImage: "map.fill")
                 }
 
-            SettingsView()
+            NavigationStack { InsightsView() }
                 .tabItem {
-                    Label("Settings", systemImage: "gear")
+                    Label("tab.insights", systemImage: "chart.bar.fill")
                 }
         }
         .tint(.accentColor)

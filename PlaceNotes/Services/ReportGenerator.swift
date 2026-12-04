@@ -24,6 +24,9 @@ struct MonthlyReport: Identifiable {
     let preferredTimeOfDay: TimeOfDay
     let visitsByTimeOfDay: [TimeOfDay: Int]
     let totalVisits: Int
+    let placesVisited: Int
+
+    var isEmpty: Bool { totalVisits == 0 }
 }
 
 final class ReportGenerator {
@@ -59,7 +62,8 @@ final class ReportGenerator {
                 totalTrackedMinutes: 0,
                 preferredTimeOfDay: .morning,
                 visitsByTimeOfDay: [:],
-                totalVisits: 0
+                totalVisits: 0,
+                placesVisited: 0
             )
         }
 
@@ -83,7 +87,10 @@ final class ReportGenerator {
             totalTrackedMinutes: totalMinutes,
             preferredTimeOfDay: preferredTime,
             visitsByTimeOfDay: timeOfDayCounts,
-            totalVisits: allVisitsThisMonth.count
+            totalVisits: allVisitsThisMonth.count,
+            placesVisited: places.filter { place in
+                place.visits.contains { $0.arrivalDate >= startOfMonth }
+            }.count
         )
     }
 }

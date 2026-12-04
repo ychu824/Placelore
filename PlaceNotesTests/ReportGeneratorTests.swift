@@ -145,6 +145,50 @@ final class ReportGeneratorTests: XCTestCase {
         XCTAssertTrue(report.topPlaces.isEmpty)
     }
 
+    // MARK: - Places visited
+
+    private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: year, month: month, day: day, hour: 10))!
+    }
+
+    private func makePlace(_ name: String, visitAt arrival: Date, minutes: Int) -> Place {
+        let place = Place(name: name, latitude: 37.78, longitude: -122.41)
+        place.visits.append(
+            Visit(arrivalDate: arrival, departureDate: arrival.addingTimeInterval(TimeInterval(minutes * 60)), place: place)
+        )
+        return place
+    }
+
+    private func novemberReport(_ places: [Place]) -> MonthlyReport {
+        ReportGenerator.generateMonthlyReport(places: places, minStayMinutes: 10, referenceDate: date(2026, 11, 15))
+    }
+
+    func testPlacesVisitedIsNotCappedAtTheTopTen() {
+        let places = (0..<12).map { makePlace("Place \($0)", visitAt: date(2026, 11, 10), minutes: 30) }
+        let report = novemberReport(places)
+        XCTAssertEqual(report.placesVisited, 12)
+        XCTAssertEqual(report.topPlaces.count, 10)
+    }
+
+    func testPlacesVisitedCountsShortVisits() {
+        let report = novemberReport([makePlace("Kiosk", visitAt: date(2026, 11, 10), minutes: 2)])
+        XCTAssertEqual(report.placesVisited, 1)
+        XCTAssertTrue(report.topPlaces.isEmpty)
+    }
+
+    func testPlacesVisitedIgnoresEarlierMonths() {
+        let report = novemberReport([makePlace("Old", visitAt: date(2026, 10, 20), minutes: 30)])
+        XCTAssertEqual(report.placesVisited, 0)
+    }
+
+    func testAMonthWithoutVisitsIsEmpty() {
+        let old = makePlace("Old", visitAt: date(2026, 10, 20), minutes: 30)
+        XCTAssertTrue(novemberReport([old]).isEmpty)
+
+        let recent = makePlace("New", visitAt: date(2026, 11, 3), minutes: 30)
+        XCTAssertFalse(novemberReport([old, recent]).isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func makePlaceWithVisits(name: String, durations: [Int]) -> Place {
