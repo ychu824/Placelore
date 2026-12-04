@@ -115,8 +115,7 @@ struct PlaceDetailView: View {
         guard !place.visits.isEmpty,
               let firstVisit = place.visits.map(\.arrivalDate).min() else { return nil }
         let count = place.visits.count
-        let plural = count == 1 ? "visit" : "visits"
-        return "\(count) \(plural) · since \(DateText.monthYear(firstVisit))"
+        return "\(String(localized: "\(count) visits")) · \(String(localized: "since \(DateText.monthYear(firstVisit))"))"
     }
 
     // MARK: - Stats

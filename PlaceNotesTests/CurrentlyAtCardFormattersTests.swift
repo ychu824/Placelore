@@ -129,13 +129,11 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
     }
 
     func testPriorVisitsOneIsSingular() {
-        let expected = String(format: String(localized: "%lld prior visit"), 1)
-        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(1), expected)
+        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(1), String(localized: "\(1) prior visits"))
     }
 
     func testPriorVisitsManyIsPlural() {
-        let expected = String(format: String(localized: "%lld prior visits"), 22)
-        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(22), expected)
+        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(22), String(localized: "\(22) prior visits"))
     }
 
     func testPriorVisitsNegativeClampsToFirst() {
