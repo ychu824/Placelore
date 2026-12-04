@@ -9,9 +9,7 @@ struct LogbookVisitRow: View {
     var onOpenFeedback: (() -> Void)?
 
     private var dateString: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d, h:mm a"
-        return formatter.string(from: visit.arrivalDate)
+        DateText.dayAndTime(visit.arrivalDate)
     }
 
     private var hasPhoto: Bool {

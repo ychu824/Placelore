@@ -185,8 +185,6 @@ struct LogbookView: View {
         comps.year = year
         comps.month = month
         let date = Calendar.current.date(from: comps) ?? Date()
-        let f = DateFormatter()
-        f.dateFormat = "MMMM yyyy"
-        return f.string(from: date)
+        return DateText.fullMonthYear(date)
     }
 }

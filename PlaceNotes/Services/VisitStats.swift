@@ -23,12 +23,6 @@ enum VisitStats {
                              endingAt now: Date = .now,
                              calendar: Calendar = .current) -> [MonthBucket] {
         let monthStarts = lastNMonthStarts(12, endingAt: now, calendar: calendar)
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = calendar.locale ?? .current
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "MMM"
-
         let countsByMonth = Dictionary(grouping: visits) { v in
             startOfMonth(v.arrivalDate, calendar: calendar)
         }.mapValues { $0.count }
@@ -36,7 +30,7 @@ enum VisitStats {
         return monthStarts.map { start in
             MonthBucket(
                 id: start,
-                label: formatter.string(from: start),
+                label: DateText.month(start, locale: calendar.locale ?? .current, timeZone: calendar.timeZone),
                 count: countsByMonth[start] ?? 0
             )
         }

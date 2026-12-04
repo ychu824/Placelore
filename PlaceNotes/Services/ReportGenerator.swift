@@ -51,12 +51,10 @@ final class ReportGenerator {
         referenceDate: Date = Date()
     ) -> MonthlyReport {
         let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMMM yyyy"
 
         guard let startOfMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: referenceDate)) else {
             return MonthlyReport(
-                month: formatter.string(from: referenceDate),
+                month: DateText.fullMonthYear(referenceDate),
                 topPlaces: [],
                 totalTrackedMinutes: 0,
                 preferredTimeOfDay: .morning,
@@ -80,7 +78,7 @@ final class ReportGenerator {
         let preferredTime = timeOfDayCounts.max(by: { $0.value < $1.value })?.key ?? .morning
 
         return MonthlyReport(
-            month: formatter.string(from: referenceDate),
+            month: DateText.fullMonthYear(referenceDate),
             topPlaces: Array(topPlaces.prefix(10)),
             totalTrackedMinutes: totalMinutes,
             preferredTimeOfDay: preferredTime,

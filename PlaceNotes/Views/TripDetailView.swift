@@ -9,12 +9,6 @@ struct TripDetailView: View {
     @State private var trajectoryDay: Date?
     @State private var refreshID = UUID()
 
-    private static let dayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "EEEE, MMM d"
-        return f
-    }()
-
     private var uniquePlaces: [Place] {
         var seen = Set<UUID>()
         var places: [Place] = []
@@ -62,7 +56,7 @@ struct TripDetailView: View {
                 ForEach(visitsByDay, id: \.date) { day in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(Self.dayFormatter.string(from: day.date))
+                            Text(DateText.weekdayAndDay(day.date))
                                 .font(.headline)
                             Spacer()
                             Button {

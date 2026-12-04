@@ -5,12 +5,6 @@ struct TrajectoryTimelineStrip: View {
     let selectedVisitID: Visit.ID?
     let onTapVisit: (Visit) -> Void
 
-    fileprivate static let timeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "H:mm"
-        return f
-    }()
-
     private var rows: [VisitRow] {
         let placed = visits.compactMap { visit -> (Visit, Place)? in
             guard let place = visit.place else { return nil }
@@ -56,7 +50,7 @@ private struct TimelineCard: View {
     let onTap: () -> Void
 
     private var arrivalString: String {
-        TrajectoryTimelineStrip.timeFormatter.string(from: row.visit.arrivalDate)
+        DateText.time(row.visit.arrivalDate)
     }
 
     var body: some View {

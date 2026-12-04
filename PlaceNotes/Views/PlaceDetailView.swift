@@ -114,11 +114,9 @@ struct PlaceDetailView: View {
     private var visitsSinceSubtitle: String? {
         guard !place.visits.isEmpty,
               let firstVisit = place.visits.map(\.arrivalDate).min() else { return nil }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM yyyy"
         let count = place.visits.count
         let plural = count == 1 ? "visit" : "visits"
-        return "\(count) \(plural) · since \(formatter.string(from: firstVisit))"
+        return "\(count) \(plural) · since \(DateText.monthYear(firstVisit))"
     }
 
     // MARK: - Stats

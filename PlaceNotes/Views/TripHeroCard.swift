@@ -3,15 +3,9 @@ import SwiftUI
 struct TripHeroCard: View {
     let trip: Trip
 
-    private static let dateRangeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "MMM d"
-        return f
-    }()
-
     private var dateRangeString: String {
-        let start = Self.dateRangeFormatter.string(from: trip.startDate)
-        let end = Self.dateRangeFormatter.string(from: trip.endDate)
+        let start = DateText.monthDay(trip.startDate)
+        let end = DateText.monthDay(trip.endDate)
         return "\(start) – \(end)"
     }
 

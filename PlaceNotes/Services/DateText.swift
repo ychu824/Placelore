@@ -1,0 +1,35 @@
+import Foundation
+
+enum DateText {
+    static func monthDay(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).month(.abbreviated).day())
+    }
+
+    static func dayAndTime(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).month(.abbreviated).day().hour().minute())
+    }
+
+    static func weekdayAndDay(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).weekday(.wide).month(.abbreviated).day())
+    }
+
+    static func monthYear(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).month(.abbreviated).year())
+    }
+
+    static func fullMonthYear(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).month(.wide).year())
+    }
+
+    static func time(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).hour().minute())
+    }
+
+    static func month(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).month(.abbreviated))
+    }
+
+    private static func style(_ locale: Locale, _ timeZone: TimeZone) -> Date.FormatStyle {
+        Date.FormatStyle(locale: locale, timeZone: timeZone)
+    }
+}

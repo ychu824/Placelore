@@ -16,12 +16,6 @@ struct DayTrajectoryView: View {
     @State private var selectedVisit: Visit.ID?
     @State private var showAllSamples = false
 
-    private static let navTitleFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "MMM d"
-        return f
-    }()
-
     private var isPathAvailable: Bool { !segments.isEmpty }
 
     private var dayRange: (start: Date, end: Date) {
@@ -146,7 +140,7 @@ struct DayTrajectoryView: View {
     }
 
     private var navTitle: String {
-        Self.navTitleFormatter.string(from: day)
+        DateText.monthDay(day)
     }
 
     private var emptyOverlay: some View {
