@@ -8,6 +8,10 @@ final class ShellStringsTests: XCTestCase {
         ("Timeline", "Timeline", "时间线"),
         ("Photos", "Photos", "照片"),
         ("Capture photo", "Capture photo", "拍照"),
+        ("tab.places", "Places", "地点"),
+        ("List", "List", "列表"),
+        ("Map", "Map", "地图"),
+        ("Filters", "Filters", "筛选"),
     ]
 
     private func bundle(_ language: String) throws -> Bundle {

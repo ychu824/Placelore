@@ -1,16 +1,14 @@
 import SwiftUI
 import SwiftData
 
-struct SearchPlacesView: View {
+struct PlacesList: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var places: [Place]
     @EnvironmentObject var settings: AppSettings
 
-    @State private var searchText = ""
-    @State private var selectedCategory: String?
-    @State private var selectedCity: String?
-    @State private var selectedState: String?
-    @State private var showFilters = false
+    let searchText: String
+    let showFilters: Bool
+    @Binding var filters: PlaceFilters
 
     private var availableCategories: [String] {
         Array(Set(places.compactMap(\.category))).sorted()
@@ -48,68 +46,49 @@ struct SearchPlacesView: View {
                     || (place.state?.lowercased().contains(query) ?? false)
             }
             .filter { entry in
-                if let cat = selectedCategory { return entry.place.category == cat }
+                if let cat = filters.category { return entry.place.category == cat }
                 return true
             }
             .filter { entry in
-                if let city = selectedCity { return entry.place.city == city }
+                if let city = filters.city { return entry.place.city == city }
                 return true
             }
             .filter { entry in
-                if let state = selectedState { return entry.place.state == state }
+                if let state = filters.state { return entry.place.state == state }
                 return true
             }
             .sorted { ($0.stays, $0.minutes) > ($1.stays, $1.minutes) }
             .map(\.place)
     }
 
-    private var hasActiveFilters: Bool {
-        selectedCategory != nil || selectedCity != nil || selectedState != nil
-    }
-
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                if showFilters {
-                    filterBar
-                }
-
-                if filteredPlaces.isEmpty {
-                    Spacer()
-                    if searchText.isEmpty && !hasActiveFilters {
-                        ContentUnavailableView(
-                            "No Places Yet",
-                            systemImage: "magnifyingglass",
-                            description: Text("Visit places with tracking enabled to search them here.")
-                        )
-                    } else {
-                        ContentUnavailableView.search(text: searchText)
-                    }
-                    Spacer()
-                } else {
-                    List(filteredPlaces, id: \.id) { place in
-                        SearchPlaceRow(place: place, minStayMinutes: settings.minStayMinutes)
-                            .themeListRow()
-                    }
-                    .listStyle(.insetGrouped)
-                    .themeListGround()
-                }
+        VStack(spacing: 0) {
+            if showFilters {
+                filterBar
             }
-            .background(.theme(.background))
-            .navigationTitle("Search")
-            .searchable(text: $searchText, prompt: "Name, category, city, or state")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        withAnimation {
-                            showFilters.toggle()
-                        }
-                    } label: {
-                        Image(systemName: hasActiveFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                    }
+
+            if filteredPlaces.isEmpty {
+                Spacer()
+                if searchText.isEmpty && !filters.isActive {
+                    ContentUnavailableView(
+                        "No Places Yet",
+                        systemImage: "magnifyingglass",
+                        description: Text("Visit places with tracking enabled to search them here.")
+                    )
+                } else {
+                    ContentUnavailableView.search(text: searchText)
                 }
+                Spacer()
+            } else {
+                List(filteredPlaces, id: \.id) { place in
+                    SearchPlaceRow(place: place, minStayMinutes: settings.minStayMinutes)
+                        .themeListRow()
+                }
+                .listStyle(.insetGrouped)
+                .themeListGround()
             }
         }
+        .background(.theme(.background))
     }
 
     private var filterBar: some View {
@@ -117,27 +96,25 @@ struct SearchPlacesView: View {
             HStack(spacing: 8) {
                 FilterChip(
                     title: "Category",
-                    selection: $selectedCategory,
+                    selection: $filters.category,
                     options: availableCategories
                 )
 
                 FilterChip(
                     title: "City",
-                    selection: $selectedCity,
+                    selection: $filters.city,
                     options: availableCities
                 )
 
                 FilterChip(
                     title: "State",
-                    selection: $selectedState,
+                    selection: $filters.state,
                     options: availableStates
                 )
 
-                if hasActiveFilters {
+                if filters.isActive {
                     Button("Clear") {
-                        selectedCategory = nil
-                        selectedCity = nil
-                        selectedState = nil
+                        filters = PlaceFilters()
                     }
                     .font(.caption)
                     .foregroundStyle(.red)

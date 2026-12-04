@@ -14,14 +14,9 @@ struct ContentView: View {
                     Label("tab.journal", systemImage: "book.fill")
                 }
 
-            FrequentPlacesMapView()
+            NavigationStack { PlacesView() }
                 .tabItem {
-                    Label("Map", systemImage: "map.fill")
-                }
-
-            SearchPlacesView()
-                .tabItem {
-                    Label("Search", systemImage: "magnifyingglass")
+                    Label("tab.places", systemImage: "map.fill")
                 }
 
             SettingsView()

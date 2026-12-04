@@ -19,117 +19,113 @@ struct FrequentPlacesMapView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottomTrailing) {
-                if scenePhase != .background {
-                Map(position: $cameraPosition, selection: $selectedPlace) {
-                    UserAnnotation()
+        ZStack(alignment: .bottomTrailing) {
+            if scenePhase != .background {
+            Map(position: $cameraPosition, selection: $selectedPlace) {
+                UserAnnotation()
 
-                    ForEach(cachedAnnotations, id: \.id) { item in
-                        if let cluster = item as? ClusterItem {
-                            Annotation("", coordinate: cluster.coordinate) {
-                                Button {
-                                    handleClusterTap(cluster)
-                                } label: {
-                                    ClusterAnnotationView(cluster: cluster)
-                                }
-                                .buttonStyle(.plain)
+                ForEach(cachedAnnotations, id: \.id) { item in
+                    if let cluster = item as? ClusterItem {
+                        Annotation("", coordinate: cluster.coordinate) {
+                            Button {
+                                handleClusterTap(cluster)
+                            } label: {
+                                ClusterAnnotationView(cluster: cluster)
                             }
-                        } else if let single = item as? SingleItem {
-                            Annotation(single.ranking.place.displayName, coordinate: single.coordinate) {
-                                PlaceAnnotationView(ranking: single.ranking)
-                            }
-                            .tag(single.ranking.place)
+                            .buttonStyle(.plain)
                         }
-                    }
-                }
-                .mapStyle(.standard(showsTraffic: false))
-                .mapControls {
-                    MapCompass()
-                    MapScaleView()
-                }
-                .onMapCameraChange(frequency: .onEnd) { context in
-                    let newRegion = context.region
-
-                    // Lock in a concrete region the first time MapKit reports one
-                    // so `.automatic` stops re-fitting whenever the annotation set
-                    // changes. Without this, every rebuild shifts the auto-fit,
-                    // which shifts the cluster radius, which shifts the annotation
-                    // set — a feedback loop that pegs the main thread on tab entry.
-                    if !hasInitializedCamera {
-                        hasInitializedCamera = true
-                        cameraPosition = .region(newRegion)
-                    }
-
-                    if let old = visibleRegion {
-                        let spanTolerance = max(old.span.latitudeDelta * 0.02, 0.0001)
-                        let latSame = abs(old.span.latitudeDelta - newRegion.span.latitudeDelta) < spanTolerance
-                        let lonSame = abs(old.span.longitudeDelta - newRegion.span.longitudeDelta) < spanTolerance
-                        let centerLatSame = abs(old.center.latitude - newRegion.center.latitude) < spanTolerance
-                        let centerLonSame = abs(old.center.longitude - newRegion.center.longitude) < spanTolerance
-                        if latSame && lonSame && centerLatSame && centerLonSame {
-                            return
+                    } else if let single = item as? SingleItem {
+                        Annotation(single.ranking.place.displayName, coordinate: single.coordinate) {
+                            PlaceAnnotationView(ranking: single.ranking)
                         }
+                        .tag(single.ranking.place)
                     }
-                    visibleRegion = newRegion
-                    rebuildAnnotations()
                 }
+            }
+            .mapStyle(.standard(showsTraffic: false))
+            .mapControls {
+                MapCompass()
+                MapScaleView()
+            }
+            .onMapCameraChange(frequency: .onEnd) { context in
+                let newRegion = context.region
+
+                // Lock in a concrete region the first time MapKit reports one
+                // so `.automatic` stops re-fitting whenever the annotation set
+                // changes. Without this, every rebuild shifts the auto-fit,
+                // which shifts the cluster radius, which shifts the annotation
+                // set — a feedback loop that pegs the main thread on tab entry.
+                if !hasInitializedCamera {
+                    hasInitializedCamera = true
+                    cameraPosition = .region(newRegion)
                 }
 
-                // Current location button
-                Button {
-                    goToCurrentLocation()
-                } label: {
-                    Image(systemName: "location.fill")
-                        .font(.title3)
-                        .foregroundStyle(.theme(.accent))
-                        .padding(12)
-                        .background(
-                            Circle()
-                                .fill(.theme(.surface))
-                                .shadow(color: .theme(.cardShadow), radius: 12, x: 0, y: 4)
-                        )
-                        .overlay(Circle().strokeBorder(.theme(.cardBorder), lineWidth: 1))
+                if let old = visibleRegion {
+                    let spanTolerance = max(old.span.latitudeDelta * 0.02, 0.0001)
+                    let latSame = abs(old.span.latitudeDelta - newRegion.span.latitudeDelta) < spanTolerance
+                    let lonSame = abs(old.span.longitudeDelta - newRegion.span.longitudeDelta) < spanTolerance
+                    let centerLatSame = abs(old.center.latitude - newRegion.center.latitude) < spanTolerance
+                    let centerLonSame = abs(old.center.longitude - newRegion.center.longitude) < spanTolerance
+                    if latSame && lonSame && centerLatSame && centerLonSame {
+                        return
+                    }
                 }
-                .padding(.trailing, 16)
-                .padding(.bottom, 24)
+                visibleRegion = newRegion
+                rebuildAnnotations()
             }
-            .sheet(item: $selectedPlace) { place in
-                PlaceDetailSheet(place: place) {
-                    selectedPlace = nil
-                    viewModel.refresh(places: places)
-                    rebuildAnnotations()
-                }
-                .presentationDetents([.medium])
             }
-            .sheet(item: $listedCluster, onDismiss: {
-                selectedPlace = pendingPlace
-                pendingPlace = nil
-            }) { cluster in
-                ClusterPlacesSheet(rankings: cluster.rankings) { place in
-                    pendingPlace = place
-                    listedCluster = nil
-                }
-                .presentationDetents([.medium])
+
+            // Current location button
+            Button {
+                goToCurrentLocation()
+            } label: {
+                Image(systemName: "location.fill")
+                    .font(.title3)
+                    .foregroundStyle(.theme(.accent))
+                    .padding(12)
+                    .background(
+                        Circle()
+                            .fill(.theme(.surface))
+                            .shadow(color: .theme(.cardShadow), radius: 12, x: 0, y: 4)
+                    )
+                    .overlay(Circle().strokeBorder(.theme(.cardBorder), lineWidth: 1))
             }
-            .navigationTitle("Map")
-            .navigationBarTitleDisplayMode(.inline)
-            .task {
+            .padding(.trailing, 16)
+            .padding(.bottom, 24)
+        }
+        .sheet(item: $selectedPlace) { place in
+            PlaceDetailSheet(place: place) {
+                selectedPlace = nil
                 viewModel.refresh(places: places)
                 rebuildAnnotations()
             }
-            .onChange(of: placesDisplayKey) { _, _ in
-                viewModel.refresh(places: places)
-                rebuildAnnotations()
+            .presentationDetents([.medium])
+        }
+        .sheet(item: $listedCluster, onDismiss: {
+            selectedPlace = pendingPlace
+            pendingPlace = nil
+        }) { cluster in
+            ClusterPlacesSheet(rankings: cluster.rankings) { place in
+                pendingPlace = place
+                listedCluster = nil
             }
-            .alert("Tracking Disabled", isPresented: $showTrackingAlert) {
-                Button("Enable Tracking") {
-                    trackingViewModel.enable()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Enable tracking to see your current location on the map.")
+            .presentationDetents([.medium])
+        }
+        .task {
+            viewModel.refresh(places: places)
+            rebuildAnnotations()
+        }
+        .onChange(of: placesDisplayKey) { _, _ in
+            viewModel.refresh(places: places)
+            rebuildAnnotations()
+        }
+        .alert("Tracking Disabled", isPresented: $showTrackingAlert) {
+            Button("Enable Tracking") {
+                trackingViewModel.enable()
             }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Enable tracking to see your current location on the map.")
         }
     }
 
