@@ -62,6 +62,13 @@ final class ThemeColorTests: XCTestCase {
         }
     }
 
+    func testAccentTokenIsTheAppWideAccent() {
+        XCTAssertEqual(
+            Bundle.main.object(forInfoDictionaryKey: "NSAccentColorName") as? String,
+            ThemeColor.accent.rawValue
+        )
+    }
+
     func testTokensMatchTheSpecInLightAndDark() throws {
         for (token, expected) in table {
             let light = try rgba(token, .light)
