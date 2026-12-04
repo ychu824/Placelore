@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-struct LogbookView: View {
+struct LogbookTimeline: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var places: [Place]
     @EnvironmentObject var settings: AppSettings
@@ -28,75 +28,73 @@ struct LogbookView: View {
 
     var body: some View {
         let verdicts = feedbackVerdictsByVisit
-        NavigationStack {
-            Group {
-                if viewModel.sections.isEmpty {
-                    ContentUnavailableView(
-                        "No Visits Yet",
-                        systemImage: "book.closed",
-                        description: Text("Your logbook will fill up as you visit places with tracking enabled.")
-                    )
-                } else {
-                    List {
-                        ForEach(viewModel.sections) { section in
-                            sectionView(section, verdicts: verdicts)
-                        }
-                    }
-                    .listStyle(.insetGrouped)
-                    .themeListGround()
-                    .id(refreshID)
-                    .refreshable {
-                        viewModel.refresh(places: places, settings: settings)
-                        refreshID = UUID()
+        Group {
+            if viewModel.sections.isEmpty {
+                ContentUnavailableView(
+                    "No Visits Yet",
+                    systemImage: "book.closed",
+                    description: Text("Your logbook will fill up as you visit places with tracking enabled.")
+                )
+            } else {
+                List {
+                    ForEach(viewModel.sections) { section in
+                        sectionView(section, verdicts: verdicts)
                     }
                 }
-            }
-            .background(.theme(.background))
-            .navigationTitle("Logbook")
-            .task(id: visitRefreshKey) {
-                viewModel.refresh(places: places, settings: settings)
-            }
-            .onChange(of: settings.tripMinDistanceKm) { _, _ in
-                viewModel.refresh(places: places, settings: settings)
-            }
-            .onChange(of: settings.tripMinDays) { _, _ in
-                viewModel.refresh(places: places, settings: settings)
-            }
-            .onChange(of: settings.minStayMinutes) { _, _ in
-                viewModel.refresh(places: places, settings: settings)
-            }
-            .navigationDestination(item: $trajectoryDay) { day in
-                DayTrajectoryView(day: day)
-            }
-            .navigationDestination(item: $selectedTrip) { trip in
-                TripDetailView(trip: trip)
-            }
-            .sheet(item: $visitForFeedback) { visit in
-                AlternativePlacePicker(visit: visit) {
+                .listStyle(.insetGrouped)
+                .contentMargins(.top, 0, for: .scrollContent)
+                .themeListGround()
+                .id(refreshID)
+                .refreshable {
                     viewModel.refresh(places: places, settings: settings)
                     refreshID = UUID()
                 }
             }
-            .alert("Delete Visit?", isPresented: $showDeleteConfirmation) {
-                Button("Delete", role: .destructive) {
-                    if let visit = visitToDelete {
-                        if let place = visit.place,
-                           let index = place.visits.firstIndex(where: { $0.id == visit.id }) {
-                            place.visits.remove(at: index)
-                        }
-                        JournalEntryDeletion.cleanupPhotos(for: visit)
-                        modelContext.delete(visit)
-                        try? modelContext.save()
-                        visitToDelete = nil
-                        viewModel.refresh(places: places, settings: settings)
-                    }
-                }
-                Button("Cancel", role: .cancel) {
-                    visitToDelete = nil
-                }
-            } message: {
-                Text("This visit will be permanently deleted.")
+        }
+        .background(.theme(.background))
+        .task(id: visitRefreshKey) {
+            viewModel.refresh(places: places, settings: settings)
+        }
+        .onChange(of: settings.tripMinDistanceKm) { _, _ in
+            viewModel.refresh(places: places, settings: settings)
+        }
+        .onChange(of: settings.tripMinDays) { _, _ in
+            viewModel.refresh(places: places, settings: settings)
+        }
+        .onChange(of: settings.minStayMinutes) { _, _ in
+            viewModel.refresh(places: places, settings: settings)
+        }
+        .navigationDestination(item: $trajectoryDay) { day in
+            DayTrajectoryView(day: day)
+        }
+        .navigationDestination(item: $selectedTrip) { trip in
+            TripDetailView(trip: trip)
+        }
+        .sheet(item: $visitForFeedback) { visit in
+            AlternativePlacePicker(visit: visit) {
+                viewModel.refresh(places: places, settings: settings)
+                refreshID = UUID()
             }
+        }
+        .alert("Delete Visit?", isPresented: $showDeleteConfirmation) {
+            Button("Delete", role: .destructive) {
+                if let visit = visitToDelete {
+                    if let place = visit.place,
+                       let index = place.visits.firstIndex(where: { $0.id == visit.id }) {
+                        place.visits.remove(at: index)
+                    }
+                    JournalEntryDeletion.cleanupPhotos(for: visit)
+                    modelContext.delete(visit)
+                    try? modelContext.save()
+                    visitToDelete = nil
+                    viewModel.refresh(places: places, settings: settings)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                visitToDelete = nil
+            }
+        } message: {
+            Text("This visit will be permanently deleted.")
         }
     }
 

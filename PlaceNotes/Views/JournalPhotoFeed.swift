@@ -1,0 +1,105 @@
+import SwiftUI
+import SwiftData
+import UIKit
+
+struct JournalPhotoFeed: View {
+    @EnvironmentObject var capture: CaptureRequester
+    @Environment(\.modelContext) private var modelContext
+
+    @Query(sort: \JournalEntry.date, order: .reverse)
+    private var allEntries: [JournalEntry]
+
+    /// Pull-to-capture gesture tracking. Nothing here is rendered, so it lives
+    /// in a reference holder — keeping the per-frame scroll offset in
+    /// value-type @State would re-evaluate the entire body (and rebuild the
+    /// photo feed) on every scroll frame.
+    private final class PullTracker {
+        var offset: CGFloat = 0
+        var peakProgress: Double = 0
+        var hapticArmed = true
+    }
+    @State private var pull = PullTracker()
+
+    @State private var selectedPhotoItem: HomePhotoItem?
+    @State private var pendingPlaceID: PersistentIdentifier?
+
+    private static let pullThreshold: CGFloat = 120
+    private static let scrollSpaceName = "journal-photo-scroll"
+
+    private var items: [HomePhotoItem] { HomePhotoFeed.flatten(allEntries) }
+
+    var body: some View {
+        ScrollView {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: PhotoFeedScrollOffsetKey.self,
+                    value: proxy.frame(in: .named(Self.scrollSpaceName)).minY
+                )
+            }
+            .frame(height: 0)
+
+            if items.isEmpty {
+                HomeEmptyState().frame(minHeight: 360)
+            } else {
+                HomePhotoGrid(items: items, now: Date()) { item in
+                    selectedPhotoItem = item
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+        .coordinateSpace(name: Self.scrollSpaceName)
+        .onPreferenceChange(PhotoFeedScrollOffsetKey.self) { newOffset in
+            handleScrollOffset(max(0, newOffset))
+        }
+        .fullScreenCover(item: $selectedPhotoItem) { item in
+            HomePhotoViewer(item: item, pendingPlaceID: $pendingPlaceID)
+        }
+        .navigationDestination(item: $pendingPlaceID) { placeID in
+            if let place = modelContext.model(for: placeID) as? Place {
+                PlaceDetailView(place: place)
+            } else {
+                Text("Place unavailable")
+            }
+        }
+    }
+
+    private func handleScrollOffset(_ offset: CGFloat) {
+        let old = PullProgress.progress(distance: pull.offset, threshold: Self.pullThreshold)
+        let new = PullProgress.progress(distance: offset, threshold: Self.pullThreshold)
+        pull.offset = offset
+        guard new != old else { return }
+        handleProgressChange(old: old, new: new)
+    }
+
+    private func handleProgressChange(old: Double, new: Double) {
+        if PullProgress.didCrossThreshold(old: old, new: new), pull.hapticArmed {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            pull.hapticArmed = false
+        } else if new < 1.0 {
+            pull.hapticArmed = true
+        }
+
+        pull.peakProgress = max(pull.peakProgress, new)
+
+        if pull.peakProgress >= 1.0,
+           new < old,
+           new < 1.0 {
+            let peakAtRelease = pull.peakProgress
+            pull.peakProgress = 0
+            if peakAtRelease >= 1.0 {
+                Task { await capture.request() }
+            }
+        }
+
+        if new == 0 {
+            pull.peakProgress = 0
+        }
+    }
+}
+
+private struct PhotoFeedScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}

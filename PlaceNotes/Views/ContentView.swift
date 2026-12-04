@@ -9,14 +9,9 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
-            HomeView()
+            NavigationStack { JournalView() }
                 .tabItem {
-                    Label("Home", systemImage: "photo.on.rectangle")
-                }
-
-            LogbookView()
-                .tabItem {
-                    Label("Logbook", systemImage: "book.fill")
+                    Label("tab.journal", systemImage: "book.fill")
                 }
 
             FrequentPlacesMapView()
