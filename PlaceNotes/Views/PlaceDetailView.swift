@@ -39,6 +39,7 @@ struct PlaceDetailView: View {
             }
             .padding()
         }
+        .background(.theme(.background))
         .navigationTitle(place.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -127,14 +128,13 @@ struct PlaceDetailView: View {
             statItem(value: "\(place.journalEntries.count)", label: "Entries")
         }
         .padding()
-        .background(Color(.systemGray6))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .themeCard(radius: Theme.Radius.tile)
     }
 
     private func statItem(value: String, label: LocalizedStringKey) -> some View {
         VStack(spacing: 4) {
             Text(value)
-                .font(.title3.bold())
+                .font(.themeNumeral(.title3))
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -272,8 +272,7 @@ struct JournalEntryCard: View {
             }
         }
         .padding()
-        .background(Color(.systemGray6))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .themeCard(radius: Theme.Radius.tile)
         .alert("Delete this photo?", isPresented: $showPhotoDeleteAlert) {
             Button("Delete", role: .destructive) {
                 if let filename = pendingPhotoDelete {

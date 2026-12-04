@@ -49,7 +49,7 @@ struct CurrentlyAtCard: View {
                 .disabled(quickCapture.isWorkingInBackground)
         }
         .padding(18)
-        .modifier(CardSurface())
+        .themeCard()
         .padding(.horizontal)
         .sheet(isPresented: $showNoteEditor) {
             JournalEntryEditorView(place: place, visit: visit)
@@ -69,10 +69,7 @@ struct CurrentlyAtCard: View {
                 PlaceDetailView(place: place)
             } label: {
                 actionLabelText("View place")
-                    .background(Color.primary.opacity(0.08), in: Capsule())
-                    .overlay(
-                        Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1)
-                    )
+                    .background(.theme(.fill), in: Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -82,10 +79,7 @@ struct CurrentlyAtCard: View {
     private func actionButton(title: LocalizedStringKey, accessibilityLabel: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             actionLabelText(title)
-                .background(Color.primary.opacity(0.08), in: Capsule())
-                .overlay(
-                    Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1)
-                )
+                .background(.theme(.fill), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(accessibilityLabel))
@@ -97,28 +91,13 @@ struct CurrentlyAtCard: View {
             .font(.caption.weight(.medium))
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.horizontal, 10)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(.theme(.accent))
     }
 
     private func metaLine(visit: Visit, place: Place, now: Date) -> String {
         let elapsed = CurrentlyAtFormatter.elapsed(arrivalDate: visit.arrivalDate, now: now)
         let prior = CurrentlyAtFormatter.priorVisits(place.priorVisitCount)
         return "\(elapsed) · \(prior)"
-    }
-}
-
-private struct CardSurface: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color(.secondarySystemBackground))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.35), radius: 18, x: 0, y: 6)
     }
 }
 

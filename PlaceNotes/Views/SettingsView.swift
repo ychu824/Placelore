@@ -75,6 +75,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Controls both when a visit is recorded and which visits count as qualified stays. A lower value records more places but may include brief stops.")
                 }
+                .themeListRow()
 
                 Section {
                     ForEach(Array(settings.milestoneVisitCounts), id: \.self) { count in
@@ -90,6 +91,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("You'll be notified when any place reaches these visit counts.")
                 }
+                .themeListRow()
 
                 Section {
                     Picker("Appearance", selection: $settings.appearanceMode) {
@@ -113,6 +115,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("System matches your device's Light/Dark setting.")
                 }
+                .themeListRow()
 
                 Section("Tracking Status") {
                     LabeledContent("Status", value: trackingViewModel.statusText)
@@ -121,6 +124,7 @@ struct SettingsView: View {
                         LabeledContent("Resumes", value: remaining)
                     }
                 }
+                .themeListRow()
 
                 Section {
                     LabeledContent("Places", value: "\(places.count)")
@@ -138,6 +142,7 @@ struct SettingsView: View {
                         Text("Places and visits are stored on-device.")
                     }
                 }
+                .themeListRow()
 
                 Section {
                     LabeledContent("Journal Photos", value: "\(journalPhotoCount)")
@@ -158,6 +163,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Adds a copy of each journal photo to the Photos app, using its entry's date and place when available.")
                 }
+                .themeListRow()
                 .onAppear { refreshJournalPhotoCount() }
 
                 Section {
@@ -187,6 +193,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Raw GPS samples are stored for ST-DBSCAN analysis and deleted automatically after the retention period.")
                 }
+                .themeListRow()
                 .onAppear { refreshRawSampleCount() }
 
                 #if DEBUG
@@ -204,6 +211,7 @@ struct SettingsView: View {
                     } footer: {
                         Text("Your “correct / wrong” verdicts on recorded places are logged here. Uploads happen automatically in batches; CSV export is for local debugging.")
                     }
+                    .themeListRow()
                 }
                 #endif
 
@@ -219,10 +227,12 @@ struct SettingsView: View {
                     }
                     .disabled(places.isEmpty && visitCount == 0 && feedbackRecords.isEmpty && rawSampleCount == 0)
                 }
+                .themeListRow()
 
                 Section("About") {
                     LabeledContent("Version", value: appVersion)
                 }
+                .themeListRow()
 
                 #if DEBUG
                 Section {
@@ -230,6 +240,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Master switch for the place-prediction feedback feature (verdict UI, local recording, and Azure uploads). Off by default while the pipeline is paused.")
                 }
+                .themeListRow()
 
                 Section {
                     Button("Seed Sample Trajectory") {
@@ -255,8 +266,10 @@ struct SettingsView: View {
                 } footer: {
                     Text("Seeds 4 days of synthetic trajectory data anchored to today: golden path, samples-but-no-visits, visits-but-no-samples, and a >10 min phone-off gap. All samples marked accepted to demonstrate the feature.")
                 }
+                .themeListRow()
                 #endif
             }
+            .themeListGround()
             .navigationTitle("Settings")
             .alert("Delete All Data?", isPresented: $showClearDataConfirmation) {
                 Button("Delete All", role: .destructive) {

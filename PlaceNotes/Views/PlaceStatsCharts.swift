@@ -34,14 +34,13 @@ struct PlaceStatsCharts: View {
                 .frame(height: 140)
         }
         .padding()
-        .background(Color(.systemGray6))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .themeCard(radius: Theme.Radius.tile)
     }
 
     private func insightBanner(_ insight: PlaceInsight.Insight) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Rectangle()
-                .fill(Color.yellow)
+                .fill(.theme(.accent))
                 .frame(width: 3)
             HStack(spacing: 6) {
                 Text(insight.emoji)
@@ -52,8 +51,8 @@ struct PlaceStatsCharts: View {
         }
         .padding(.vertical, 8)
         .padding(.trailing, 12)
-        .background(Color.yellow.opacity(0.15))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .background(.theme(.fill))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
     }
 
     private var monthChart: some View {

@@ -68,8 +68,8 @@ struct LogbookVisitRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(visit.effectiveDurationString(cappedAt: nextSameDayArrival))
-                        .font(.caption.bold())
-                        .foregroundStyle(Color.accentColor)
+                        .font(.themeNumeral(.caption))
+                        .foregroundStyle(.theme(.accent))
                     #if DEBUG
                     ConfidenceBadge(confidence: visit.confidence, accuracy: visit.medianAccuracyMeters)
                     #endif
@@ -109,7 +109,7 @@ struct LogbookVisitRow: View {
                 } label: {
                     Label("Wrong", systemImage: "hand.thumbsdown")
                         .font(.caption2)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
                 .buttonStyle(.plain)
             }
@@ -130,7 +130,7 @@ struct LogbookVisitRow: View {
         case .wrong:
             Label("Marked wrong", systemImage: "exclamationmark.triangle")
                 .font(.caption2)
-                .foregroundStyle(.orange)
+                .foregroundStyle(.theme(.textSecondary))
         }
     }
 }

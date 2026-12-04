@@ -82,10 +82,14 @@ struct FrequentPlacesMapView: View {
                 } label: {
                     Image(systemName: "location.fill")
                         .font(.title3)
+                        .foregroundStyle(.theme(.accent))
                         .padding(12)
-                        .background(.regularMaterial)
-                        .clipShape(Circle())
-                        .shadow(radius: 2)
+                        .background(
+                            Circle()
+                                .fill(.theme(.surface))
+                                .shadow(color: .theme(.cardShadow), radius: 12, x: 0, y: 4)
+                        )
+                        .overlay(Circle().strokeBorder(.theme(.cardBorder), lineWidth: 1))
                 }
                 .padding(.trailing, 16)
                 .padding(.bottom, 24)
@@ -572,8 +576,7 @@ struct CategoryPickerSheet: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding()
-                    .background(.regularMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .themeCard(radius: Theme.Radius.tile)
 
                     // Built-in categories
                     Text("Built-in Categories")
@@ -598,11 +601,11 @@ struct CategoryPickerSheet: View {
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
-                                .background(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .background(isSelected ? Color.theme(.accent).opacity(0.15) : Color.clear)
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                                        .strokeBorder(isSelected ? Color.theme(.accent) : Color.clear, lineWidth: 2)
                                 )
                             }
                             .buttonStyle(.plain)
@@ -633,11 +636,11 @@ struct CategoryPickerSheet: View {
                                     }
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 8)
-                                    .background(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .background(isSelected ? Color.theme(.accent).opacity(0.15) : Color.clear)
+                                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                                        RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                                            .strokeBorder(isSelected ? Color.theme(.accent) : Color.clear, lineWidth: 2)
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -655,7 +658,7 @@ struct CategoryPickerSheet: View {
                             HStack(spacing: 12) {
                                 EmojiTextField(text: $customEmoji, placeholder: "Tap")
                                     .frame(width: 56, height: 44)
-                                    .background(Color(.systemGray6))
+                                    .background(.theme(.fill))
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
                                 TextField("Category name", text: $customName)

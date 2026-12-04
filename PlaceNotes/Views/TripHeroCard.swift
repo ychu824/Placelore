@@ -61,7 +61,7 @@ struct TripHeroCard: View {
                         .font(.caption)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                        .background(.theme(.fill), in: Capsule())
                         .foregroundStyle(.primary)
                 }
             }
@@ -74,11 +74,8 @@ struct TripHeroCard: View {
             .font(.caption2)
             .foregroundStyle(.secondary)
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-        )
+        .padding(Theme.Spacing.cardPadding)
+        .themeCard()
     }
 }
 
