@@ -462,6 +462,7 @@ struct PlaceDetailSheet: View {
             } label: {
                 Label("Journal & Photos", systemImage: "book.pages")
                     .frame(maxWidth: .infinity)
+                    .themeProminentLabel()
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -683,6 +684,7 @@ struct CategoryPickerSheet: View {
                             } label: {
                                 Text("Save Custom Category")
                                     .frame(maxWidth: .infinity)
+                                    .themeProminentLabel()
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(customName.trimmingCharacters(in: .whitespaces).isEmpty ||

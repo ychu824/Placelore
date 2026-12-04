@@ -267,6 +267,7 @@ struct HomeView: View {
                 } label: {
                     Label("Enable Tracking", systemImage: "location.fill")
                         .frame(maxWidth: .infinity)
+                        .themeProminentLabel()
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
@@ -275,7 +276,9 @@ struct HomeView: View {
                     trackingViewModel.resume()
                     showTrackingSheet = false
                 } label: {
-                    Label("Resume", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    Label("Resume", systemImage: "play.fill")
+                        .frame(maxWidth: .infinity)
+                        .themeProminentLabel()
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
