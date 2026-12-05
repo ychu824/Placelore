@@ -46,8 +46,11 @@ final class QuickCaptureViewModelTests: XCTestCase {
     func testBeginCaptureForKnownPlaceTransitionsToAcquiringLocation() throws {
         let context = try makeContext()
         let place = Place(name: "Cafe", latitude: 37.78, longitude: -122.41)
-        let visit = Visit(arrivalDate: .now, departureDate: nil, place: place)
+        // Before the visit exists: on iOS 17, inserting a place registers
+        // the visits already linked to it, and inserting one of those again
+        // is a fatal error.
         context.insert(place)
+        let visit = Visit(arrivalDate: .now, departureDate: nil, place: place)
         context.insert(visit)
         try context.save()
 
@@ -61,8 +64,8 @@ final class QuickCaptureViewModelTests: XCTestCase {
     func testBeginCaptureForKnownPlaceGuardedWhileBusy() throws {
         let context = try makeContext()
         let place = Place(name: "Cafe", latitude: 0, longitude: 0)
-        let visit = Visit(arrivalDate: .now, departureDate: nil, place: place)
         context.insert(place)
+        let visit = Visit(arrivalDate: .now, departureDate: nil, place: place)
         context.insert(visit)
         try context.save()
 
@@ -215,8 +218,8 @@ final class QuickCaptureViewModelTests: XCTestCase {
     func testKnownPlaceCaptureCreatesJournalEntryLinkedToVisit() async throws {
         let context = try makeContext()
         let place = Place(name: "Cafe", latitude: 0, longitude: 0)
-        let visit = Visit(arrivalDate: .now, departureDate: nil, place: place)
         context.insert(place)
+        let visit = Visit(arrivalDate: .now, departureDate: nil, place: place)
         context.insert(visit)
         try context.save()
 
