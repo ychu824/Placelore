@@ -168,10 +168,7 @@ struct TopPlacesSection: View {
                                 .font(.themeNumeral(.caption, weight: .bold))
                                 .foregroundStyle(.theme(.accent))
 
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
+                            DisclosureChevron(font: .caption2.weight(.semibold))
                         }
                         .padding(.vertical, 10)
                         .contentShape(Rectangle())

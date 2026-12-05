@@ -9,7 +9,10 @@ enum MapClustering {
     static let radiusFactor = 0.08
     static let zoomPadding = 1.4
     static let minimumSpanMeters = 300.0
+    /// One place opens on its neighbourhood, not on its doorstep.
     static let overviewMinimumSpanMeters = 2_000.0
+    /// About a metropolitan area either way.
+    static let overviewRadiusDegrees = 1.0
     static let reachedTolerance = 1.15
 
     private static let metersPerDegree = 111_320.0
@@ -32,7 +35,7 @@ enum MapClustering {
 
             for other in elements.indices where other > anchor && !used.contains(other) {
                 let latitudeGap = abs(coordinates[anchor].latitude - coordinates[other].latitude)
-                let longitudeGap = abs(coordinates[anchor].longitude - coordinates[other].longitude)
+                let longitudeGap = abs(wrapped(coordinates[anchor].longitude - coordinates[other].longitude))
                 if latitudeGap < radius && longitudeGap < radius {
                     group.append(elements[other])
                     used.insert(other)
@@ -49,13 +52,39 @@ enum MapClustering {
         region(holding: coordinates, minimumSpanMeters: minimumSpanMeters)
     }
 
-    /// Where the map opens. Nil without places: the map's own default is
-    /// then as good as any.
+    /// Where the map opens: on the places around the first one, which the
+    /// caller ranks first. Holding every place would open on a view of the
+    /// globe for anyone with one trip abroad, every pin a cluster. Nil
+    /// without places: the map's own default is then as good as any.
     static func overviewRegion(for coordinates: [CLLocationCoordinate2D]) -> MKCoordinateRegion? {
-        coordinates.isEmpty ? nil : region(holding: coordinates, minimumSpanMeters: overviewMinimumSpanMeters)
+        guard let aroundTheFirst = groups(of: coordinates, radius: overviewRadiusDegrees, coordinate: { $0 }).first else {
+            return nil
+        }
+        return region(holding: aroundTheFirst, minimumSpanMeters: overviewMinimumSpanMeters)
     }
 
-    private static func region(
+    /// The mean position. Longitudes are measured from the first one, so
+    /// places either side of the antimeridian average to a point between
+    /// them and not to one on the far side of the globe.
+    static func centroid(of coordinates: [CLLocationCoordinate2D]) -> CLLocationCoordinate2D? {
+        guard let first = coordinates.first else { return nil }
+        let count = Double(coordinates.count)
+        let offset = coordinates.reduce(0) { $0 + wrapped($1.longitude - first.longitude) } / count
+        return CLLocationCoordinate2D(
+            latitude: coordinates.reduce(0) { $0 + $1.latitude } / count,
+            longitude: wrapped(first.longitude + offset)
+        )
+    }
+
+    /// A difference or sum of longitudes, brought back into -180...180.
+    private static func wrapped(_ degrees: Double) -> Double {
+        let remainder = degrees.truncatingRemainder(dividingBy: 360)
+        if remainder > 180 { return remainder - 360 }
+        if remainder < -180 { return remainder + 360 }
+        return remainder
+    }
+
+    static func region(
         holding coordinates: [CLLocationCoordinate2D],
         minimumSpanMeters: Double
     ) -> MKCoordinateRegion {
@@ -64,17 +93,19 @@ enum MapClustering {
         let maxLatitude = latitudes.max() ?? 0
         let longitudes = longitudeArc(holding: coordinates.map(\.longitude))
 
-        let center = CLLocationCoordinate2D(
-            latitude: (minLatitude + maxLatitude) / 2,
-            longitude: longitudes.center
+        let latitudeDelta = min(180, max((maxLatitude - minLatitude) * zoomPadding, minimumSpanMeters / metersPerDegree))
+        // The padding must not carry an edge past a pole: the map refuses
+        // such a region. Moved back inside, it still holds every place.
+        let centerLatitude = min(
+            max((minLatitude + maxLatitude) / 2, -90 + latitudeDelta / 2),
+            90 - latitudeDelta / 2
         )
-        let minimumLatitudeDelta = minimumSpanMeters / metersPerDegree
-        let minimumLongitudeDelta = minimumSpanMeters / (metersPerDegree * cos(center.latitude * .pi / 180))
+        let minimumLongitudeDelta = minimumSpanMeters / (metersPerDegree * cos(centerLatitude * .pi / 180))
 
         return MKCoordinateRegion(
-            center: center,
+            center: CLLocationCoordinate2D(latitude: centerLatitude, longitude: longitudes.center),
             span: MKCoordinateSpan(
-                latitudeDelta: min(180, max((maxLatitude - minLatitude) * zoomPadding, minimumLatitudeDelta)),
+                latitudeDelta: latitudeDelta,
                 longitudeDelta: min(360, max(longitudes.span * zoomPadding, minimumLongitudeDelta))
             )
         )
@@ -100,7 +131,8 @@ enum MapClustering {
         return (center > 180 ? center - 360 : center, span)
     }
 
-    /// The first element with each key stays, in its place.
+    /// Two elements with one key must not both become annotations; the first
+    /// stays, in its place.
     static func unique<Element, Key: Hashable>(_ elements: [Element], by key: (Element) -> Key) -> [Element] {
         var seen = Set<Key>()
         return elements.filter { seen.insert(key($0)).inserted }

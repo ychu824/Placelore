@@ -259,6 +259,8 @@ struct DayTrajectoryView: View {
         }
     }
 
+    private static let minimumSpanMeters = 550.0
+
     private func initialCamera(
         segments: [TrajectorySegment],
         places: [Place]
@@ -267,23 +269,9 @@ struct DayTrajectoryView: View {
         coords.append(contentsOf: segments.flatMap { $0.points.map(\.coordinate) })
         coords.append(contentsOf: places.map(\.coordinate))
 
-        let lats = coords.map(\.latitude)
-        let lons = coords.map(\.longitude)
-        guard let minLat = lats.min(),
-              let maxLat = lats.max(),
-              let minLon = lons.min(),
-              let maxLon = lons.max() else {
-            return .automatic
-        }
-
-        let center = CLLocationCoordinate2D(
-            latitude: (minLat + maxLat) / 2,
-            longitude: (minLon + maxLon) / 2
-        )
-        let span = MKCoordinateSpan(
-            latitudeDelta: max(0.005, (maxLat - minLat) * 1.4),
-            longitudeDelta: max(0.005, (maxLon - minLon) * 1.4)
-        )
-        return .region(MKCoordinateRegion(center: center, span: span))
+        guard !coords.isEmpty else { return .automatic }
+        // The shared region takes the short way round: a day that starts in
+        // Tokyo and ends in San Francisco is framed over the Pacific.
+        return .region(MapClustering.region(holding: coords, minimumSpanMeters: Self.minimumSpanMeters))
     }
 }

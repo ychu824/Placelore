@@ -165,6 +165,7 @@ private struct FilterChip: View {
                 .font(.caption)
                 Image(systemName: "chevron.down")
                     .font(.caption2)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)

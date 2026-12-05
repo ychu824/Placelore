@@ -3493,6 +3493,16 @@
           }
         }
       }
+    },
+    "Shows these places" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示这些地点"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

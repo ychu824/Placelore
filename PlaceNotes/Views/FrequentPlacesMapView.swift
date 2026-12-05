@@ -11,7 +11,7 @@ struct FrequentPlacesMapView: View {
     @State private var selectedPlace: Place?
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var hasInitializedCamera = false
-    @State private var hasOpenedOnPlaces = false
+    @State private var lastCamera: MapCamera?
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var cachedAnnotations: [any MapAnnotationItem] = []
     @State private var showTrackingAlert = false
@@ -22,6 +22,9 @@ struct FrequentPlacesMapView: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
+            // A map that keeps laying out in the background blocks the main
+            // thread until the watchdog ends the app (#37), so it is taken
+            // out while the scene is there.
             if scenePhase != .background {
             Map(position: $cameraPosition, selection: $selectedPlace) {
                 UserAnnotation()
@@ -53,10 +56,11 @@ struct FrequentPlacesMapView: View {
             }
             .onMapCameraChange(frequency: .onEnd) { context in
                 let newRegion = context.region
+                lastCamera = context.camera
 
-                // Lock in a concrete region the first time MapKit reports one
-                // so `.automatic` stops re-fitting whenever the annotation set
-                // changes. Without this, every rebuild shifts the auto-fit,
+                // Only reached while there were no places to open on, so the
+                // camera is still `.automatic`. Lock in the first region
+                // MapKit reports: otherwise every rebuild shifts the auto-fit,
                 // which shifts the cluster radius, which shifts the annotation
                 // set — a feedback loop that pegs the main thread on tab entry.
                 if !hasInitializedCamera {
@@ -121,12 +125,12 @@ struct FrequentPlacesMapView: View {
             openOnPlaces()
             rebuildAnnotations()
         }
-        // The map is taken out of the hierarchy in the background, and a new
-        // one starts from this position. A position the person reached by
-        // hand carries no region, so it would open on the default again.
+        // The new map that replaces the one removed in the background starts
+        // from this position. One the person reached by hand carries no
+        // camera of its own, so it would open on the default again.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background, let visibleRegion {
-                cameraPosition = .region(visibleRegion)
+            if phase == .background, let lastCamera {
+                cameraPosition = .camera(lastCamera)
             }
         }
         .onReturnToScreen {
@@ -173,7 +177,8 @@ struct FrequentPlacesMapView: View {
             }
             .map { PlaceRanking(place: $0, qualifiedStays: 0, totalMinutes: 0) }
         rankings.append(contentsOf: extras)
-        // Two annotations with one identity are undefined behaviour in the map.
+        // `Place.id` is not unique in the store, and two annotations with one
+        // identity are undefined behaviour in the map.
         return MapClustering.unique(rankings) { $0.place.id }
     }
 
@@ -181,9 +186,7 @@ struct FrequentPlacesMapView: View {
     /// built after the map has reported its first region and been locked
     /// to it.
     private func openOnPlaces() {
-        guard !hasOpenedOnPlaces,
-              let region = MapClustering.overviewRegion(for: mapRankings().map { $0.place.coordinate }) else { return }
-        hasOpenedOnPlaces = true
+        guard let region = MapClustering.overviewRegion(for: mapRankings().map { $0.place.coordinate }) else { return }
         hasInitializedCamera = true
         cameraPosition = .region(region)
         visibleRegion = region
@@ -214,10 +217,9 @@ struct FrequentPlacesMapView: View {
             if group.count == 1 {
                 return SingleItem(ranking: group[0])
             }
-            let averageLatitude = group.reduce(0.0) { $0 + $1.place.latitude } / Double(group.count)
-            let averageLongitude = group.reduce(0.0) { $0 + $1.place.longitude } / Double(group.count)
+            let coordinates = group.map { $0.place.coordinate }
             return ClusterItem(
-                coordinate: CLLocationCoordinate2D(latitude: averageLatitude, longitude: averageLongitude),
+                coordinate: MapClustering.centroid(of: coordinates) ?? coordinates[0],
                 rankings: group
             )
         }
@@ -280,8 +282,8 @@ struct ClusterItem: MapAnnotationItem {
     }
 
     /// What a pill draws. Each figure walks every member's visits, so a
-    /// render takes them from here once instead of asking five times.
-    struct Summary: Equatable {
+    /// render reads them once, here.
+    struct Summary {
         let placeCount: Int
         let totalVisits: Int
         let leadingEmojis: String
@@ -295,34 +297,31 @@ struct ClusterItem: MapAnnotationItem {
     }
 
     var summary: Summary {
-        let counted = rankings.map { (emoji: $0.place.emoji, visits: $0.totalVisits) }
-        let leading = counted.enumerated()
+        let counted = rankings.countedMostVisitedFirst
+        return Summary(
+            placeCount: rankings.count,
+            totalVisits: counted.reduce(0) { $0 + $1.visits },
+            leadingEmojis: counted.prefix(2).map(\.ranking.place.emoji).joined()
+        )
+    }
+}
+
+extension Array where Element == PlaceRanking {
+    /// Ties keep their current order, so the result does not reshuffle
+    /// between rebuilds. Each count is read once: it walks the place's visits.
+    var countedMostVisitedFirst: [(ranking: PlaceRanking, visits: Int)] {
+        map { (ranking: $0, visits: $0.totalVisits) }
+            .enumerated()
             .sorted { lhs, rhs in
                 lhs.element.visits == rhs.element.visits
                     ? lhs.offset < rhs.offset
                     : lhs.element.visits > rhs.element.visits
             }
-            .prefix(2)
-        return Summary(
-            placeCount: rankings.count,
-            totalVisits: counted.reduce(0) { $0 + $1.visits },
-            leadingEmojis: leading.map(\.element.emoji).joined()
-        )
+            .map(\.element)
     }
 
-}
-
-extension Array where Element == PlaceRanking {
-    /// Ties keep their current order, so the result does not reshuffle
-    /// between rebuilds.
     var mostVisitedFirst: [PlaceRanking] {
-        enumerated()
-            .sorted { lhs, rhs in
-                lhs.element.totalVisits == rhs.element.totalVisits
-                    ? lhs.offset < rhs.offset
-                    : lhs.element.totalVisits > rhs.element.totalVisits
-            }
-            .map(\.element)
+        countedMostVisitedFirst.map(\.ranking)
     }
 }
 
@@ -460,6 +459,7 @@ struct ClusterAnnotationView: View {
         .modifier(HeatCapsuleStyle(intensity: summary.intensity, isOnScreen: pulsesWhenHot))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityText(for: summary))
+        .accessibilityHint("Shows these places")
     }
 }
 

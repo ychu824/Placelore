@@ -93,6 +93,11 @@ final class MapClusterHeatTests: XCTestCase {
         XCTAssertEqual(cluster.summary.leadingEmojis, "13")
     }
 
+    func testTheListOfAClusterIsInTheOrderThePillLeadsWith() {
+        let cluster = makeCluster(visitCounts: [1, 21, 2, 6])
+        XCTAssertEqual(cluster.rankings.mostVisitedFirst.map(\.place.emoji), ["1", "3", "2", "0"])
+    }
+
     func testLeadingPlacesKeepTheirOrderOnTies() {
         let cluster = makeCluster(visitCounts: [3, 3, 3])
         XCTAssertEqual(cluster.summary.leadingEmojis, "01")

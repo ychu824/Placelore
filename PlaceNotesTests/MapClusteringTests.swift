@@ -37,6 +37,11 @@ final class MapClusteringTests: XCTestCase {
         XCTAssertEqual(result, [[0], [1]])
     }
 
+    func testGroupsMergeNeighboursEitherSideOfTheAntimeridian() {
+        let result = groups([c(-17, 179.995), c(-17, -179.995), c(-17, 170)], radius: 0.05)
+        XCTAssertEqual(result, [[0, 1], [2]])
+    }
+
     func testGroupsOfNothingIsEmpty() {
         XCTAssertTrue(groups([], radius: 0.01).isEmpty)
     }
@@ -63,20 +68,42 @@ final class MapClusteringTests: XCTestCase {
     }
 
     func testZoomRegionSpanStaysValid() {
-        let target = MapClustering.zoomRegion(for: [c(-80, -170), c(85, 175)])
-        XCTAssertLessThanOrEqual(target.span.latitudeDelta, 180)
-        XCTAssertLessThanOrEqual(target.span.longitudeDelta, 360)
+        let acrossTheGlobe = MapClustering.zoomRegion(for: [c(-80, 0), c(85, 90), c(0, 180), c(0, -90)])
+        XCTAssertEqual(acrossTheGlobe.span.latitudeDelta, 180)
+        XCTAssertEqual(acrossTheGlobe.span.longitudeDelta, 360)
     }
 
-    func testZoomRegionStaysUsableAtThePoles() {
-        for latitude in [90.0, -90.0, 89.9999, -89.9999] {
-            let span = MapClustering.zoomRegion(for: [c(latitude, 10)]).span
-            XCTAssertTrue(span.latitudeDelta.isFinite && span.longitudeDelta.isFinite, "\(latitude)")
-            XCTAssertGreaterThan(span.latitudeDelta, 0, "\(latitude)")
-            XCTAssertLessThanOrEqual(span.latitudeDelta, 180, "\(latitude)")
-            XCTAssertGreaterThan(span.longitudeDelta, 0, "\(latitude)")
-            XCTAssertLessThanOrEqual(span.longitudeDelta, 360, "\(latitude)")
+    func testARegionNeverReachesPastAPole() {
+        let sydney = c(-33.87, 151.21)
+        let tromso = c(69.65, 18.96)
+        let cases: [[CLLocationCoordinate2D]] = [[c(90, 10)], [c(-90, 10)], [c(89.9999, 10)], [sydney, tromso]]
+        for coordinates in cases {
+            let region = MapClustering.zoomRegion(for: coordinates)
+            let north = region.center.latitude + region.span.latitudeDelta / 2
+            let south = region.center.latitude - region.span.latitudeDelta / 2
+            XCTAssertLessThanOrEqual(north, 90, "\(coordinates)")
+            XCTAssertGreaterThanOrEqual(south, -90, "\(coordinates)")
+            XCTAssertTrue(region.span.longitudeDelta > 0 && region.span.longitudeDelta <= 360, "\(coordinates)")
+            for coordinate in coordinates {
+                XCTAssertTrue((south...north).contains(coordinate.latitude), "\(coordinates)")
+            }
         }
+    }
+
+    func testARegionGoesTheShortWayAcrossTheAntimeridian() {
+        let tokyo = c(35.68, 139.69)
+        let sanFrancisco = c(37.77, -122.42)
+
+        let region = MapClustering.zoomRegion(for: [tokyo, sanFrancisco])
+
+        // 97.89 degrees over the Pacific, not 262.11 over Europe.
+        XCTAssertEqual(region.center.longitude, -171.365, accuracy: 1e-9)
+        XCTAssertEqual(region.span.longitudeDelta, 97.89 * 1.4, accuracy: 1e-9)
+    }
+
+    func testARegionIsNoCloserThanTheSpanAskedFor() {
+        let region = MapClustering.region(holding: [c(0, 10)], minimumSpanMeters: 550)
+        XCTAssertEqual(region.span.latitudeDelta, 550.0 / 111_320.0, accuracy: 1e-9)
     }
 
     // MARK: overviewRegion
@@ -85,16 +112,28 @@ final class MapClusteringTests: XCTestCase {
         XCTAssertNil(MapClustering.overviewRegion(for: []))
     }
 
-    func testTheOverviewHoldsEveryPlaceWithPadding() throws {
+    func testTheOverviewHoldsThePlacesAroundTheFirst() throws {
+        let sanFrancisco = c(37.77, -122.42)
+        let oakland = c(37.80, -122.27)
+        let tokyo = c(35.68, 139.69)
+
+        let overview = try XCTUnwrap(MapClustering.overviewRegion(for: [sanFrancisco, tokyo, oakland]))
+
+        XCTAssertEqual(overview.center.latitude, 37.785, accuracy: 1e-9)
+        XCTAssertEqual(overview.center.longitude, -122.345, accuracy: 1e-9)
+        XCTAssertEqual(overview.span.latitudeDelta, 0.03 * 1.4, accuracy: 1e-9)
+        XCTAssertEqual(overview.span.longitudeDelta, 0.15 * 1.4, accuracy: 1e-9)
+    }
+
+    func testAPlaceFarFromTheFirstDoesNotWidenTheOverview() throws {
         let sanFrancisco = c(37.77, -122.42)
         let losAngeles = c(34.05, -118.24)
 
         let overview = try XCTUnwrap(MapClustering.overviewRegion(for: [sanFrancisco, losAngeles]))
+        let alone = try XCTUnwrap(MapClustering.overviewRegion(for: [sanFrancisco]))
 
-        XCTAssertEqual(overview.center.latitude, 35.91, accuracy: 1e-9)
-        XCTAssertEqual(overview.center.longitude, -120.33, accuracy: 1e-9)
-        XCTAssertEqual(overview.span.latitudeDelta, 3.72 * 1.4, accuracy: 1e-9)
-        XCTAssertEqual(overview.span.longitudeDelta, 4.18 * 1.4, accuracy: 1e-9)
+        XCTAssertEqual(overview.center.latitude, alone.center.latitude, accuracy: 1e-9)
+        XCTAssertEqual(overview.span.latitudeDelta, alone.span.latitudeDelta, accuracy: 1e-9)
     }
 
     func testTheOverviewOfOnePlaceShowsItsNeighbourhood() throws {
@@ -105,15 +144,18 @@ final class MapClusteringTests: XCTestCase {
         XCTAssertEqual(overview.span.latitudeDelta, 2_000.0 / 111_320.0, accuracy: 1e-9)
     }
 
-    func testTheOverviewGoesTheShortWayAcrossTheAntimeridian() throws {
-        let tokyo = c(35.68, 139.69)
-        let sanFrancisco = c(37.77, -122.42)
+    // MARK: centroid
 
-        let overview = try XCTUnwrap(MapClustering.overviewRegion(for: [tokyo, sanFrancisco]))
+    func testTheCentroidIsTheMeanPosition() throws {
+        let centroid = try XCTUnwrap(MapClustering.centroid(of: [c(10, 20), c(20, 40), c(30, 30)]))
+        XCTAssertEqual(centroid.latitude, 20, accuracy: 1e-9)
+        XCTAssertEqual(centroid.longitude, 30, accuracy: 1e-9)
+        XCTAssertNil(MapClustering.centroid(of: []))
+    }
 
-        // 97.89 degrees over the Pacific, not 262.11 over Europe.
-        XCTAssertEqual(overview.center.longitude, -171.365, accuracy: 1e-9)
-        XCTAssertEqual(overview.span.longitudeDelta, 97.89 * 1.4, accuracy: 1e-9)
+    func testTheCentroidOfPlacesEitherSideOfTheAntimeridianLiesBetweenThem() throws {
+        let centroid = try XCTUnwrap(MapClustering.centroid(of: [c(-17, 179.9), c(-17, -179.7)]))
+        XCTAssertEqual(centroid.longitude, -179.9, accuracy: 1e-9)
     }
 
     // MARK: unique

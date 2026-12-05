@@ -71,10 +71,7 @@ struct SettingsView: View {
                         Text("\(settings.minStayMinutes) min")
                             .font(.body.bold())
                             .foregroundStyle(Color.accentColor)
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
+                        DisclosureChevron()
                     }
                 }
             } header: {
@@ -186,10 +183,7 @@ struct SettingsView: View {
                         Text("\(settings.rawLocationRetentionDays) days")
                             .font(.body.bold())
                             .foregroundStyle(Color.accentColor)
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
+                        DisclosureChevron()
                     }
                 }
                 Button("Export CSV") {
