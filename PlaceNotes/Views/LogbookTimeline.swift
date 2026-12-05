@@ -60,6 +60,7 @@ struct LogbookTimeline: View {
         let today = viewModel.today
         let sections = viewModel.sections
         let week = viewModel.week
+        let onThisDay = viewModel.onThisDay
         List {
             // A header and not a row: a row is clipped to its section's
             // rounded corners, and at the large text sizes they cut into
@@ -108,6 +109,15 @@ struct LogbookTimeline: View {
                         }
                     }
                     .themeListRow()
+                }
+                if let onThisDay {
+                    Section {
+                        OnThisDayCard(pick: onThisDay) { place in
+                            selectedPlace = place
+                        }
+                        .listRowInsets(EdgeInsets())
+                    }
+                    .listRowBackground(Color.clear)
                 }
                 ForEach(sections) { section in
                     LogbookSectionView(section: section, verdicts: verdicts, actions: actions) { trip in

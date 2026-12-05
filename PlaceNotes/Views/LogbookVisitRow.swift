@@ -112,7 +112,7 @@ struct LogbookVisitRow: View {
 
 /// What was written and photographed during a stay, in one line. The
 /// count stays whole when the text is cut short.
-private struct StayNoteLine: View {
+struct StayNoteLine: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let note: StayNote
