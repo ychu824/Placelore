@@ -17,6 +17,9 @@ struct JournalStatusLine: View {
         // The chip stops growing here, and the date beside it with it.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Stacked, the date is the first thing under the bar and would
+        // touch its edge.
+        .padding(.top, Theme.Spacing.small / 2)
         .sheet(isPresented: $showTrackingSheet) {
             TrackingSheet()
         }
