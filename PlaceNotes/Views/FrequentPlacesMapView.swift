@@ -440,6 +440,28 @@ struct PlaceDetailSheet: View {
     @State private var showCategoryPicker = false
     @State private var showPlaceDetail = false
 
+    @ViewBuilder
+    private var renameAndCategory: some View {
+        Button {
+            renameText = place.displayName
+            showRenameDialog = true
+        } label: {
+            Label("Rename", systemImage: "pencil")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+
+        Button {
+            showCategoryPicker = true
+        } label: {
+            Label("Category", systemImage: "tag")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
@@ -485,25 +507,14 @@ struct PlaceDetailSheet: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
 
-            HStack(spacing: 12) {
-                Button {
-                    renameText = place.displayName
-                    showRenameDialog = true
-                } label: {
-                    Label("Rename", systemImage: "pencil")
-                        .frame(maxWidth: .infinity)
+            // Side by side, large text breaks the two labels inside words.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    renameAndCategory
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-
-                Button {
-                    showCategoryPicker = true
-                } label: {
-                    Label("Category", systemImage: "tag")
-                        .frame(maxWidth: .infinity)
+                VStack(spacing: 12) {
+                    renameAndCategory
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
             }
 
             Button(role: .destructive) {
