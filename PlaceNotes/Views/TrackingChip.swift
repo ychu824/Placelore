@@ -27,7 +27,11 @@ struct TrackingChipLabel: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: icon).foregroundStyle(color)
+            // Without a font of its own the symbol follows the device's
+            // text size past the cap below, and outgrows the words.
+            Image(systemName: icon)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(color)
             VStack(alignment: .leading, spacing: 1) {
                 Text(statusText)
                     .font(.footnote.weight(.medium))

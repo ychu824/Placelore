@@ -60,11 +60,16 @@ struct LogbookTimeline: View {
         let today = viewModel.today
         let sections = viewModel.sections
         List {
+            // A header and not a row: a row is clipped to its section's
+            // rounded corners, and at the large text sizes they cut into
+            // the first and the last letter.
             Section {
+            } header: {
                 JournalStatusLine()
+                    .textCase(nil)
                     .listRowInsets(EdgeInsets())
+                    .accessibilityRemoveTraits(.isHeader)
             }
-            .listRowBackground(Color.clear)
             .listSectionSpacing(Theme.Spacing.cardGap)
 
             CurrentStaySection(
