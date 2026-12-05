@@ -122,4 +122,93 @@ final class LogbookViewModelTests: XCTestCase {
         vm.refresh(places: [home, nearby], settings: settings, referenceDate: date(2026, 5, 26))
         XCTAssertTrue(vm.sections.contains { if case .trip = $0 { return true }; return false })
     }
+
+    // MARK: - Today
+
+    private func refreshed(_ places: [Place], home: Place, minStay: Int = 0, at reference: Date) -> LogbookViewModel {
+        let viewModel = LogbookViewModel()
+        viewModel.refresh(
+            places: places,
+            settings: makeSettings(home: home.coordinate, computedAt: reference, minStay: minStay),
+            referenceDate: reference
+        )
+        return viewModel
+    }
+
+    private func thisWeek(in viewModel: LogbookViewModel) -> [Visit]? {
+        for section in viewModel.sections {
+            if case .thisWeek(let visits) = section { return visits }
+        }
+        return nil
+    }
+
+    func testTodaysStaysAreListedNewestFirst() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        let cafe = makePlace(in: container, name: "Cafe", lat: 40.7130, lon: -74.0050)
+        let morning = makeVisit(arrival: date(2026, 5, 26, 8), departure: date(2026, 5, 26, 9), place: home)
+        let noon = makeVisit(arrival: date(2026, 5, 26, 12), departure: date(2026, 5, 26, 13), place: cafe)
+        makeVisit(arrival: date(2026, 5, 25, 10), departure: date(2026, 5, 25, 11), place: home)
+
+        let viewModel = refreshed([home, cafe], home: home, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.today.map(\.id), [noon.id, morning.id])
+        XCTAssertFalse(viewModel.isEmpty)
+    }
+
+    func testTodaysStaysLeaveThisWeek() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 26, 8), departure: date(2026, 5, 26, 9), place: home)
+        let yesterday = makeVisit(arrival: date(2026, 5, 25, 10), departure: date(2026, 5, 25, 11), place: home)
+
+        let viewModel = refreshed([home], home: home, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(thisWeek(in: viewModel)?.map(\.id), [yesterday.id])
+    }
+
+    func testThereIsNoThisWeekWhenAllItsStaysAreToday() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 26, 8), departure: date(2026, 5, 26, 9), place: home)
+
+        let viewModel = refreshed([home], home: home, at: date(2026, 5, 26, 18))
+
+        XCTAssertNil(thisWeek(in: viewModel))
+        XCTAssertEqual(viewModel.today.count, 1)
+        XCTAssertFalse(viewModel.isEmpty)
+    }
+
+    func testAStayOnATripStillShowsUnderToday() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        let hotel = makePlace(in: container, name: "Hotel", lat: 47.6062, lon: -122.3321)
+        makeVisit(arrival: date(2026, 5, 1, 10), departure: date(2026, 5, 1, 11), place: home)
+        makeVisit(arrival: date(2026, 5, 24, 10), departure: date(2026, 5, 24, 18), place: hotel)
+        makeVisit(arrival: date(2026, 5, 25, 10), departure: date(2026, 5, 25, 18), place: hotel)
+        let onTheTrip = makeVisit(arrival: date(2026, 5, 26, 10), departure: date(2026, 5, 26, 12), place: hotel)
+
+        let viewModel = refreshed([home, hotel], home: home, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.today.map(\.id), [onTheTrip.id])
+        XCTAssertTrue(viewModel.sections.contains { if case .trip = $0 { return true } else { return false } })
+    }
+
+    func testAStayTooShortForTheLogbookIsNotUnderToday() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 26, 8), departure: date(2026, 5, 26, 8).addingTimeInterval(300), place: home)
+        let longEnough = makeVisit(arrival: date(2026, 5, 26, 12), departure: date(2026, 5, 26, 13), place: home)
+
+        let viewModel = refreshed([home], home: home, minStay: 10, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.today.map(\.id), [longEnough.id])
+    }
+
+    func testALogbookWithNothingInItIsEmpty() {
+        let viewModel = LogbookViewModel()
+        viewModel.refresh(places: [], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+
+        XCTAssertTrue(viewModel.isEmpty)
+    }
 }

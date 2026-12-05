@@ -6,6 +6,9 @@ import os
 @MainActor
 final class LogbookViewModel: ObservableObject {
     @Published var sections: [LogbookSection] = []
+    @Published private(set) var today: [Visit] = []
+
+    var isEmpty: Bool { sections.isEmpty && today.isEmpty }
 
     private let logger = Logger(subsystem: "PlaceNotes", category: "trips")
     private let homeCacheMaxAgeSeconds: TimeInterval = 7 * 24 * 3600
@@ -18,6 +21,12 @@ final class LogbookViewModel: ObservableObject {
             $0.isQuickCapture || !$0.journalEntries.isEmpty || $0.durationMinutes >= minStay
         }
         let sortedAsc = filtered.sorted { $0.arrivalDate < $1.arrivalDate }
+
+        // Read straight from the stays, not from the partition below: a stay
+        // on a trip is still something that happened today.
+        today = sortedAsc
+            .filter { Calendar.current.isDate($0.arrivalDate, inSameDayAs: referenceDate) }
+            .reversed()
 
         let home = resolveHome(settings: settings, allVisitsSortedAsc: sortedAsc, referenceDate: referenceDate)
 
@@ -67,11 +76,12 @@ final class LogbookViewModel: ObservableObject {
 
     private func assembleSections(trips: [Trip], loose: [Visit], referenceDate: Date) -> [LogbookSection] {
         let thisWeekCutoff = referenceDate.addingTimeInterval(-thisWeekWindowSeconds)
-        let thisWeekVisits = loose.filter { $0.arrivalDate >= thisWeekCutoff }
+        let cal = Calendar.current
+        let thisWeekVisits = loose
+            .filter { $0.arrivalDate >= thisWeekCutoff && !cal.isDate($0.arrivalDate, inSameDayAs: referenceDate) }
             .sorted { $0.arrivalDate > $1.arrivalDate }
         let olderVisits = loose.filter { $0.arrivalDate < thisWeekCutoff }
 
-        let cal = Calendar.current
         var monthMap: [String: (year: Int, month: Int, visits: [Visit])] = [:]
         for v in olderVisits {
             let y = cal.component(.year, from: v.arrivalDate)
