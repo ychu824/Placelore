@@ -1,5 +1,6 @@
 import XCTest
 import CoreLocation
+import SwiftData
 @testable import PlaceNotes
 
 final class CurrentlyAtCardFormattersTests: XCTestCase {
@@ -88,44 +89,115 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
         )
     }
 
-    func testElapsedUnderOneMinuteReadsJustArrived() {
-        let now = base.addingTimeInterval(45)
+    func testElapsedUnderOneMinuteIsZeroMinutes() {
+        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: base.addingTimeInterval(59)), "0m")
+    }
+
+    func testElapsedUnderAnHourIsMinutes() {
+        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: base.addingTimeInterval(59 * 60)), "59m")
+    }
+
+    func testElapsedPastAnHourIsHoursAndMinutes() {
+        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: base.addingTimeInterval(3600 + 720)), "1h 12m")
+        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: base.addingTimeInterval(23 * 3600 + 59 * 60)), "23h 59m")
+    }
+
+    func testElapsedOnTheHourDropsTheMinutes() {
+        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: base.addingTimeInterval(7200)), "2h")
+    }
+
+    func testElapsedForAnArrivalStillAheadIsZero() {
+        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: base.addingTimeInterval(-600)), "0m")
+    }
+
+    // MARK: - Meta line
+
+    private let california = TimeZone(identifier: "America/Los_Angeles")!
+    private let american = Locale(identifier: "en_US")
+
+    func testMetaReadsCategoryThenArrivalThenPriorVisits() {
+        let time = DateText.time(base, locale: american, timeZone: california)
         XCTAssertEqual(
-            CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now),
-            "Just arrived"
+            CurrentlyAtFormatter.meta(category: "Cafe", arrivalDate: base, priorVisitCount: 3, locale: american, timeZone: california),
+            "Cafe · since \(time) · 3 prior visits"
         )
     }
 
-    func testElapsedAtFiftyNineSecondsStillJustArrived() {
-        let now = base.addingTimeInterval(59)
-        XCTAssertEqual(
-            CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now),
-            "Just arrived"
+    func testMetaLeavesOutAMissingCategory() {
+        let time = DateText.time(base, locale: american, timeZone: california)
+        for category in [nil, "", "  "] as [String?] {
+            XCTAssertEqual(
+                CurrentlyAtFormatter.meta(category: category, arrivalDate: base, priorVisitCount: 0, locale: american, timeZone: california),
+                "since \(time) · First visit here"
+            )
+        }
+    }
+
+    // MARK: - Current stay
+
+    @MainActor
+    private func makeOpenStay(in container: ModelContainer, arrivedBefore now: Date, by seconds: TimeInterval, placed: Bool = true) -> Visit {
+        let stay = Visit(arrivalDate: now.addingTimeInterval(-seconds))
+        container.mainContext.insert(stay)
+        if placed {
+            let place = Place(name: "Cafe", latitude: placeLat, longitude: placeLon)
+            container.mainContext.insert(place)
+            place.visits.append(stay)
+        }
+        return stay
+    }
+
+    @MainActor
+    private func makeContainer() throws -> ModelContainer {
+        try ModelContainer(
+            for: Place.self, Visit.self, JournalEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
     }
 
-    func testElapsedAtOneMinuteShowsMinutes() {
-        let now = base.addingTimeInterval(60)
-        let expected = "Arrived 1m ago"
-        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
+    @MainActor
+    func testTheCurrentStayIsTheNewestOpenOne() throws {
+        let container = try makeContainer()
+        let newest = makeOpenStay(in: container, arrivedBefore: base, by: 600)
+        let older = makeOpenStay(in: container, arrivedBefore: base, by: 7200)
+
+        let found = CurrentlyAtFormatter.currentStay(among: [newest, older], userLocation: nil, now: base)
+
+        XCTAssertEqual(found?.id, newest.id)
     }
 
-    func testElapsedAtFiftyNineMinutesShowsMinutes() {
-        let now = base.addingTimeInterval(59 * 60)
-        let expected = "Arrived 59m ago"
-        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
+    @MainActor
+    func testAStayOpenForTwoDaysIsNotCurrent() throws {
+        let container = try makeContainer()
+        let stale = makeOpenStay(in: container, arrivedBefore: base, by: 48 * 3600)
+        let fresh = makeOpenStay(in: container, arrivedBefore: base, by: 48 * 3600 - 1)
+
+        XCTAssertNil(CurrentlyAtFormatter.currentStay(among: [stale], userLocation: nil, now: base))
+        XCTAssertEqual(CurrentlyAtFormatter.currentStay(among: [fresh], userLocation: nil, now: base)?.id, fresh.id)
     }
 
-    func testElapsedAtOneHourShowsHoursAndMinutes() {
-        let now = base.addingTimeInterval(3600 + 720)   // 1h 12m
-        let expected = "Arrived 1h 12m ago"
-        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
+    @MainActor
+    func testAStayTheUserHasWalkedAwayFromIsNotCurrent() throws {
+        let container = try makeContainer()
+        let stay = makeOpenStay(in: container, arrivedBefore: base, by: 600)
+        let near = CLLocationCoordinate2D(latitude: placeLat + 0.00045, longitude: placeLon)
+        let far = CLLocationCoordinate2D(latitude: placeLat, longitude: placeLon + 0.0067)
+
+        XCTAssertEqual(CurrentlyAtFormatter.currentStay(among: [stay], userLocation: near, now: base)?.id, stay.id)
+        XCTAssertNil(CurrentlyAtFormatter.currentStay(among: [stay], userLocation: far, now: base))
     }
 
-    func testElapsedAtTwentyThreeHoursShowsHoursAndMinutes() {
-        let now = base.addingTimeInterval(23 * 3600 + 59 * 60)
-        let expected = "Arrived 23h 59m ago"
-        XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
+    @MainActor
+    func testAStayWithoutAPlaceIsNotCurrent() throws {
+        let container = try makeContainer()
+        let stay = makeOpenStay(in: container, arrivedBefore: base, by: 600, placed: false)
+
+        XCTAssertNil(CurrentlyAtFormatter.currentStay(among: [stay], userLocation: nil, now: base))
+    }
+
+    @MainActor
+    func testThereIsNoCurrentStayWithoutOpenStays() {
+        XCTAssertNil(CurrentlyAtFormatter.currentStay(among: [], userLocation: nil, now: base))
     }
 
     func testPriorVisitsZeroReadsFirstVisit() {

@@ -123,17 +123,42 @@ enum CurrentlyAtFormatter {
     }
 
     static func elapsed(arrivalDate: Date, now: Date) -> String {
-        let total = max(0, Int(now.timeIntervalSince(arrivalDate)))
-        if total < 60 {
-            return String(localized: "Just arrived")
-        }
-        let totalMinutes = total / 60
-        if totalMinutes < 60 {
-            return String(format: String(localized: "Arrived %lldm ago"), totalMinutes)
-        }
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
-        return String(format: String(localized: "Arrived %lldh %lldm ago"), hours, minutes)
+        DurationText.short(minutes: Int(now.timeIntervalSince(arrivalDate)) / 60)
+    }
+
+    /// An open stay older than this was never closed; it is not where the
+    /// user is now.
+    static let maximumAgeSeconds: TimeInterval = 48 * 3600
+
+    /// Only the newest open stay can be the current one: an older one that
+    /// is still open is a stay the tracker lost, not a second place.
+    static func currentStay(
+        among openVisits: [Visit],
+        userLocation: CLLocationCoordinate2D?,
+        now: Date
+    ) -> Visit? {
+        let cutoff = now.addingTimeInterval(-maximumAgeSeconds)
+        guard let newest = openVisits.filter({ $0.arrivalDate > cutoff }).max(by: { $0.arrivalDate < $1.arrivalDate }),
+              let place = newest.place,
+              isUserAtPlace(userLocation: userLocation, placeLatitude: place.latitude, placeLongitude: place.longitude)
+        else { return nil }
+        return newest
+    }
+
+    static func meta(
+        category: String?,
+        arrivalDate: Date,
+        priorVisitCount: Int,
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
+    ) -> String {
+        let time = DateText.time(arrivalDate, locale: locale, timeZone: timeZone)
+        let parts = [
+            category?.trimmingCharacters(in: .whitespaces) ?? "",
+            String(localized: "since \(time)"),
+            priorVisits(priorVisitCount),
+        ]
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     static func priorVisits(_ count: Int) -> String {
