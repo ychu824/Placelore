@@ -3,6 +3,7 @@ import SwiftData
 
 struct PlaceDetailView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
     let place: Place
 
     /// Read for its updates alone. On iOS 17 a deleted model tells no one
@@ -13,6 +14,8 @@ struct PlaceDetailView: View {
     @State private var entryToEdit: JournalEntry?
     @State private var entryToDelete: JournalEntry?
     @State private var showDeleteConfirmation = false
+    @State private var editRequest: PlaceEditRequest?
+    @State private var isLeaving = false
 
     private var sortedEntries: [JournalEntry] {
         place.journalEntries.sorted { $0.date > $1.date }
@@ -32,21 +35,34 @@ struct PlaceDetailView: View {
         let _ = stored.count
         // The place can be deleted while this screen is pushed in a tab
         // that is kept alive behind another one.
-        if place.isLive {
-            livePlace
-        } else {
-            ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.theme(.background))
+        Group {
+            if place.isLive {
+                livePlace
+            } else if isLeaving {
+                // Deleted from here, and on its way off the stack: saying
+                // that it is unavailable would flash by.
+                Color.theme(.background)
+            } else {
+                ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.theme(.background))
+            }
+        }
+        // Outside the live branch: the delete dialog is still closing when
+        // the place is gone.
+        .placeEditing($editRequest) {
+            isLeaving = true
+            dismiss()
         }
     }
 
     private var livePlace: some View {
-        ScrollView {
+        let summary = PlaceSummary(place)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                placeHeader
+                PlaceDetailHeader(place: place, heat: summary.heat)
 
-                statsRow
+                PlaceStatTiles(summary: summary)
 
                 Divider()
 
@@ -59,7 +75,11 @@ struct PlaceDetailView: View {
 
                 Divider()
 
-                journalSection
+                PlaceJournalHeader(counts: summary.journalCountsText()) {
+                    showNewEntry = true
+                }
+
+                journalEntries
             }
             .padding()
         }
@@ -67,11 +87,31 @@ struct PlaceDetailView: View {
         .navigationTitle(place.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     showNewEntry = true
                 } label: {
-                    Image(systemName: "square.and.pencil")
+                    Label("New Entry", systemImage: "square.and.pencil")
+                }
+
+                Menu {
+                    Button {
+                        editRequest = PlaceEditRequest(.rename, place)
+                    } label: {
+                        Label("Rename", systemImage: "pencil")
+                    }
+                    Button {
+                        editRequest = PlaceEditRequest(.recategorize, place)
+                    } label: {
+                        Label("Change Category", systemImage: "tag")
+                    }
+                    Button(role: .destructive) {
+                        editRequest = PlaceEditRequest(.delete, place)
+                    } label: {
+                        Label("Delete Place", systemImage: "trash")
+                    }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
                 }
             }
         }
@@ -97,74 +137,6 @@ struct PlaceDetailView: View {
         }
     }
 
-    // MARK: - Place Header
-
-    private var placeHeader: some View {
-        HStack(spacing: 14) {
-            Text(place.emoji)
-                .font(.system(size: 44))
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(place.displayName)
-                    .font(.title2.bold())
-
-                if let subtitle = visitsSinceSubtitle {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.theme(.textSecondary))
-                }
-
-                if place.nickname != nil {
-                    Text(place.name)
-                        .font(.caption)
-                        .foregroundStyle(.theme(.textSecondary))
-                }
-
-                HStack(spacing: 8) {
-                    if let category = place.category {
-                        Text(PlaceCategorizer.localizedLabel(for: category))
-                            .font(.subheadline)
-                            .foregroundStyle(.theme(.textSecondary))
-                    }
-                    if let city = place.city {
-                        Text(city)
-                            .font(.subheadline)
-                            .foregroundStyle(.theme(.textSecondary))
-                    }
-                }
-            }
-        }
-    }
-
-    private var visitsSinceSubtitle: String? {
-        guard !place.visits.isEmpty,
-              let firstVisit = place.visits.map(\.arrivalDate).min() else { return nil }
-        let count = place.visits.count
-        return "\(String(localized: "\(count) visits")) · \(String(localized: "since \(DateText.monthYear(firstVisit))"))"
-    }
-
-    // MARK: - Stats
-
-    private var statsRow: some View {
-        HStack(spacing: 0) {
-            statItem(value: DurationText.short(minutes: place.totalTrackedMinutes), label: "Total Time")
-            Spacer()
-            statItem(value: "\(place.journalEntries.count)", label: "Entries")
-        }
-        .padding()
-        .themeCard(radius: Theme.Radius.tile)
-    }
-
-    private func statItem(value: String, label: LocalizedStringKey) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.themeNumeral(.title3))
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.theme(.textSecondary))
-        }
-    }
-
     // MARK: - Photos Section
 
     private var photosSection: some View {
@@ -187,20 +159,9 @@ struct PlaceDetailView: View {
 
     // MARK: - Journal Section
 
-    private var journalSection: some View {
+    @ViewBuilder
+    private var journalEntries: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Journal")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    showNewEntry = true
-                } label: {
-                    Image(systemName: "plus.circle")
-                        .font(.title3)
-                }
-            }
-
             if sortedEntries.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "book")
@@ -311,6 +272,124 @@ struct JournalEntryCard: View {
             }
         } message: {
             Text("This photo will be permanently removed from this entry.")
+        }
+    }
+}
+
+// MARK: - Header
+
+private struct PlaceDetailHeader: View {
+    let place: Place
+    let heat: FlameIntensity
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Text(place.emoji)
+                .font(.system(size: 44))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(place.displayName)
+                    .font(.title2.bold())
+                    .foregroundStyle(.theme(.textPrimary))
+
+                if place.displayName != place.name {
+                    Text(place.name)
+                        .font(.caption)
+                        .foregroundStyle(.theme(.textSecondary))
+                        .accessibilityLabel(Text("Original name: \(place.name)"))
+                }
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Spacing.small) {
+                        details
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        details
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        PlaceSubtitle(category: place.category, location: place.cityAndState)
+        HeatChip(intensity: heat)
+    }
+}
+
+// MARK: - Tiles
+
+private struct PlaceStatTiles: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let summary: PlaceSummary
+
+    var body: some View {
+        // Three in a row leave a large value a few characters each.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Theme.Spacing.small))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.small))
+        layout {
+            PlaceStatTile(value: "\(summary.visitCount)", label: "Visits")
+            PlaceStatTile(value: DurationText.short(minutes: summary.totalMinutes), label: "Total Time")
+            PlaceStatTile(value: summary.lastVisitText() ?? "—", label: "Last Visit")
+        }
+    }
+}
+
+private struct PlaceStatTile: View {
+    let value: String
+    let label: LocalizedStringKey
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.themeNumeral(.title3))
+                .foregroundStyle(.theme(.textPrimary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.theme(.textSecondary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Theme.Spacing.cardGap)
+        .padding(.horizontal, Theme.Spacing.small)
+        .themeCard(radius: Theme.Radius.tile)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Journal Header
+
+private struct PlaceJournalHeader: View {
+    let counts: String?
+    let onAdd: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.small) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Journal")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if let counts {
+                    Text(counts)
+                        .font(.caption)
+                        .foregroundStyle(.theme(.textSecondary))
+                }
+            }
+            Spacer()
+            Button(action: onAdd) {
+                Label("New Entry", systemImage: "plus.circle")
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+            }
         }
     }
 }

@@ -185,37 +185,8 @@ struct CurrentlyAtCard: View {
 
     @ViewBuilder
     private var buttons: some View {
-        CurrentlyAtAction(title: "Add note", systemImage: "square.and.pencil", action: onAddNote)
-        CurrentlyAtAction(title: "Add photo", systemImage: "camera", action: onAddPhoto)
-    }
-}
-
-private struct CurrentlyAtAction: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.isEnabled) private var isEnabled
-
-    let title: LocalizedStringKey
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        // A list row hands its taps to every default-styled button in it.
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.subheadline.weight(.medium))
-                .multilineTextAlignment(.leading)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .minimumScaleFactor(0.75)
-                .padding(.vertical, 6)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(.theme(.accent))
-                .background(.theme(.fill), in: Capsule())
-                .contentShape(Capsule())
-                // A plain button does not dim itself while disabled.
-                .opacity(isEnabled ? 1 : 0.45)
-        }
-        .buttonStyle(.plain)
+        CardActionButton(title: "Add note", systemImage: "square.and.pencil", action: onAddNote)
+        CardActionButton(title: "Add photo", systemImage: "camera", action: onAddPhoto)
     }
 }
 

@@ -17,13 +17,15 @@ struct FrequentPlacesMapView: View {
     @State private var showTrackingAlert = false
     @State private var listedCluster: ClusterItem?
     @State private var pendingPlace: Place?
+    @State private var openedPlace: Place?
+    @State private var notePlace: Place?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isOnScreen) private var isOnScreen
 
     var filters = PlaceFilters()
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ZStack {
             // A map that keeps laying out in the background blocks the main
             // thread until the watchdog ends the app (#37), so it is taken
             // out while the scene is there.
@@ -85,32 +87,28 @@ struct FrequentPlacesMapView: View {
             }
             }
 
-            // Current location button
-            Button {
-                goToCurrentLocation()
-            } label: {
-                Image(systemName: "location.fill")
-                    .font(.title3)
-                    .foregroundStyle(.theme(.accent))
-                    .padding(12)
-                    .background(
-                        Circle()
-                            .fill(.theme(.surface))
-                            .shadow(color: .theme(.cardShadow), radius: 12, x: 0, y: 4)
-                    )
-                    .overlay(Circle().strokeBorder(.theme(.cardBorder), lineWidth: 1))
+            MapFoot(
+                place: selectedPlace,
+                onOpen: { openedPlace = $0 },
+                onAddNote: { notePlace = $0 },
+                onClose: { selectedPlace = nil }
+            ) {
+                MapRoundButton(systemImage: "location.fill", label: "My location") {
+                    goToCurrentLocation()
+                }
+            } rest: {
             }
-            .padding(.trailing, 16)
-            .padding(.bottom, 24)
         }
         .hidesTabBarScrim()
-        .sheet(item: $selectedPlace) { place in
-            PlaceDetailSheet(place: place) {
-                selectedPlace = nil
-                viewModel.refresh(places: places)
-                rebuildAnnotations()
+        .navigationDestination(item: $openedPlace) { place in
+            PlaceDetailView(place: place)
+        }
+        .sheet(item: $notePlace) { place in
+            if place.isLive {
+                JournalEntryEditorView(place: place)
+            } else {
+                ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
             }
-            .presentationDetents([.medium, .large])
         }
         .sheet(item: $listedCluster, onDismiss: {
             selectedPlace = pendingPlace
@@ -140,6 +138,10 @@ struct FrequentPlacesMapView: View {
             rebuildAnnotations()
         }
         .onChange(of: placesDisplayKey) { _, _ in
+            // A place deleted from its own screen leaves no pin to deselect.
+            if selectedPlace?.isLive == false {
+                selectedPlace = nil
+            }
             viewModel.refresh(places: places)
             rebuildAnnotations()
         }
@@ -455,165 +457,6 @@ struct ClusterAnnotationView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityText(for: summary))
         .accessibilityHint("Shows these places")
-    }
-}
-
-// MARK: - Place Detail Sheet
-
-struct PlaceDetailSheet: View {
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
-    let place: Place
-    var onDelete: (() -> Void)?
-
-    @State private var showDeleteConfirmation = false
-    @State private var showRenameDialog = false
-    @State private var renameText = ""
-    @State private var showCategoryPicker = false
-    @State private var showPlaceDetail = false
-
-    @ViewBuilder
-    private var renameAndCategory: some View {
-        Button {
-            renameText = place.displayName
-            showRenameDialog = true
-        } label: {
-            Label("Rename", systemImage: "pencil")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-
-        Button {
-            showCategoryPicker = true
-        } label: {
-            Label("Category", systemImage: "tag")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Text(place.emoji)
-                    .font(.largeTitle)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(place.displayName)
-                        .font(.title2.bold())
-
-                    if place.nickname != nil {
-                        Text(place.name)
-                            .font(.caption)
-                            .foregroundStyle(.theme(.textSecondary))
-                    }
-
-                    if let category = place.category {
-                        Text(PlaceCategorizer.localizedLabel(for: category))
-                            .font(.subheadline)
-                            .foregroundStyle(.theme(.textSecondary))
-                    }
-                }
-            }
-
-            Divider()
-
-            LabeledContent("Total Visits", value: "\(place.visits.count)")
-            LabeledContent("Total Time", value: DurationText.short(minutes: place.totalTrackedMinutes))
-
-            if let lastVisit = place.visits.sorted(by: { $0.arrivalDate > $1.arrivalDate }).first {
-                LabeledContent("Last Visit", value: lastVisit.arrivalDate.formatted(date: .abbreviated, time: .shortened))
-            }
-
-            Spacer()
-
-            Button {
-                showPlaceDetail = true
-            } label: {
-                Label("Journal & Photos", systemImage: "book.pages")
-                    .frame(maxWidth: .infinity)
-                    .themeProminentLabel()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-
-            // Side by side, large text breaks the two labels inside words.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    renameAndCategory
-                }
-                VStack(spacing: 12) {
-                    renameAndCategory
-                }
-            }
-
-            Button(role: .destructive) {
-                showDeleteConfirmation = true
-            } label: {
-                Label("Delete Place", systemImage: "trash")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    var body: some View {
-        // Large text makes the card taller than the sheet, and its last
-        // buttons could not be reached without a scroll view.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView {
-                content
-            }
-        }
-        .presentationBackground(Color.theme(.background))
-        .sheet(isPresented: $showCategoryPicker) {
-            CategoryPickerSheet(place: place)
-                .presentationDetents([.medium, .large])
-        }
-        .fullScreenCover(isPresented: $showPlaceDetail) {
-            NavigationStack {
-                PlaceDetailView(place: place)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Done") { showPlaceDetail = false }
-                        }
-                    }
-            }
-        }
-        .alert("Rename Place", isPresented: $showRenameDialog) {
-            TextField("Name", text: $renameText)
-            Button("Save") {
-                let trimmed = renameText.trimmingCharacters(in: .whitespaces)
-                if !trimmed.isEmpty {
-                    place.nickname = trimmed
-                    try? modelContext.save()
-                }
-            }
-            Button("Reset to Original", role: .destructive) {
-                place.nickname = nil
-                try? modelContext.save()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Original name: \(place.name)")
-        }
-        .alert("Delete Place?", isPresented: $showDeleteConfirmation) {
-            Button("Delete", role: .destructive) {
-                ModelDeletion.delete(place, in: modelContext)
-                try? modelContext.save()
-                onDelete?()
-                dismiss()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Delete \"\(place.displayName)\" and all \(place.visits.count) recorded visits? This cannot be undone.")
-        }
     }
 }
 

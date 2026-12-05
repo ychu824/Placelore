@@ -168,6 +168,30 @@ final class PlaceSummaryTests: XCTestCase {
         XCTAssertNil(summary.detailLine(now: noon, locale: en, timeZone: utc, bundle: try bundle("en")))
     }
 
+    func testTheJournalHeaderCountsNotesAndPhotos() throws {
+        let place = makePlace()
+        addEntry(to: place)
+        addEntry(to: place, photos: ["a.jpg", "b.jpg"])
+        let summary = PlaceSummary(place, now: noon)
+
+        XCTAssertEqual(summary.journalCountsText(bundle: try bundle("en")), "2 notes · 2 photos")
+        XCTAssertEqual(summary.journalCountsText(bundle: try bundle("zh-Hans")), "2 条笔记 · 2 张照片")
+    }
+
+    func testTheJournalHeaderLeavesOutPhotosWhenThereAreNone() throws {
+        let place = makePlace()
+        addEntry(to: place)
+
+        XCTAssertEqual(PlaceSummary(place, now: noon).journalCountsText(bundle: try bundle("en")), "1 note")
+    }
+
+    func testAPlaceWithoutEntriesHasNoJournalCounts() throws {
+        let place = makePlace()
+        addStay(to: place, hoursAgo: 24, minutes: 30)
+
+        XCTAssertNil(PlaceSummary(place, now: noon).journalCountsText(bundle: try bundle("en")))
+    }
+
     /// The card can be drawn between a delete and the save that follows it.
     func testAStayAndAnEntryBeingDeletedAreNotCounted() throws {
         let place = makePlace()

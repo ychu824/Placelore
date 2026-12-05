@@ -55,6 +55,13 @@ struct PlaceSummary: Equatable {
         return String(localized: "\(total) total · last visit \(lastVisit)", bundle: bundle)
     }
 
+    func journalCountsText(bundle: Bundle = .main) -> String? {
+        guard entryCount > 0 else { return nil }
+        let notes = String(localized: "\(entryCount) notes", bundle: bundle)
+        guard photoCount > 0 else { return notes }
+        return notes + " · " + String(localized: "\(photoCount) photos", bundle: bundle)
+    }
+
     /// The same rule as the pin and the list row: heat follows the visits.
     var heat: FlameIntensity {
         FlameIntensity(visitCount: visitCount)

@@ -16,8 +16,15 @@ struct DayTrajectoryView: View {
     @State private var dayVisits: [Visit] = []
     @State private var selectedVisit: Visit.ID?
     @State private var showAllSamples = false
+    @State private var openedPlace: Place?
+    @State private var notePlace: Place?
 
     private var isPathAvailable: Bool { !segments.isEmpty }
+
+    /// What the last load found, less what was deleted since: the screen can
+    /// be drawn between a delete made elsewhere and the load that follows it.
+    private var liveDayPlaces: [Place] { dayPlaces.filter(\.isLive) }
+    private var liveDayVisits: [Visit] { dayVisits.filter { $0.isLive && $0.place?.isLive != false } }
 
     private var dayRange: (start: Date, end: Date) {
         let calendar = Calendar.current
@@ -74,67 +81,76 @@ struct DayTrajectoryView: View {
                 Spacer()
             }
 
-            VStack {
-                Spacer()
-                HStack {
-                    Spacer()
-                    VStack(spacing: 12) {
-                        Button {
-                            showAllSamples.toggle()
-                        } label: {
-                            Image(systemName: showAllSamples ? "circle.grid.3x3.fill" : "circle.grid.3x3")
-                                .font(.title3)
-                                .foregroundStyle(showAllSamples ? Color.accentColor : Color.theme(.textPrimary))
-                                .padding(12)
-                                .background(.regularMaterial)
-                                .clipShape(Circle())
-                                .shadow(radius: 2)
-                        }
-                        Button {
-                            selectedVisit = nil
-                            withAnimation {
-                                cameraPosition = initialCamera(segments: segments, places: dayPlaces)
-                            }
-                        } label: {
-                            Image(systemName: "scope")
-                                .font(.title3)
-                                .padding(12)
-                                .background(.regularMaterial)
-                                .clipShape(Circle())
-                                .shadow(radius: 2)
-                        }
+            MapFoot(
+                place: selectedPlace,
+                onOpen: { openedPlace = $0 },
+                onAddNote: { notePlace = $0 },
+                onClose: { selectedPlace = nil }
+            ) {
+                VStack(spacing: 12) {
+                    Button {
+                        showAllSamples.toggle()
+                    } label: {
+                        Image(systemName: showAllSamples ? "circle.grid.3x3.fill" : "circle.grid.3x3")
+                            .font(.title3)
+                            .foregroundStyle(showAllSamples ? Color.accentColor : Color.theme(.textPrimary))
+                            .padding(12)
+                            .background(.regularMaterial)
+                            .clipShape(Circle())
+                            .shadow(radius: 2)
                     }
-                    .padding(.trailing, 16)
-                    // 112 = 88 (strip height) + 12 (strip bottom padding) + 12 (gap above strip)
-                    .padding(.bottom, dayVisits.isEmpty ? 24 : 112)
+                    Button {
+                        selectedVisit = nil
+                        withAnimation {
+                            cameraPosition = initialCamera(segments: segments, places: liveDayPlaces)
+                        }
+                    } label: {
+                        Image(systemName: "scope")
+                            .font(.title3)
+                            .padding(12)
+                            .background(.regularMaterial)
+                            .clipShape(Circle())
+                            .shadow(radius: 2)
+                    }
                 }
-            }
-
-            if !dayVisits.isEmpty {
-                VStack {
-                    Spacer()
+            } rest: {
+                // The card takes the strip's place: both at once leave little
+                // of the map.
+                if !liveDayVisits.isEmpty {
                     TrajectoryTimelineStrip(
-                        visits: dayVisits,
+                        visits: liveDayVisits,
                         selectedVisitID: selectedVisit,
                         onTapVisit: recenterToVisit
                     )
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
                 }
             }
 
-            if !isPathAvailable && dayPlaces.isEmpty {
+            if !isPathAvailable && liveDayPlaces.isEmpty {
                 emptyOverlay
             }
         }
         .navigationTitle(navTitle)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarScrim()
-        .sheet(item: $selectedPlace) { place in
-            // The day's places and stays are held since the last load: a
-            // place deleted from the sheet must not stay among them.
-            PlaceDetailSheet(place: place, onDelete: { reloadData() })
-                .presentationDetents([.medium, .large])
+        .navigationDestination(item: $openedPlace) { place in
+            PlaceDetailView(place: place)
+        }
+        .sheet(item: $notePlace) { place in
+            if place.isLive {
+                JournalEntryEditorView(place: place)
+            } else {
+                ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
+            }
+        }
+        // The day's places and stays are held since the last load, and the
+        // place's own screen can delete the place or one of its stays.
+        .onChange(of: openedPlace == nil) { _, isBack in
+            if isBack {
+                if selectedPlace?.isLive == false {
+                    selectedPlace = nil
+                }
+                reloadData()
+            }
         }
         .task(id: day) {
             load()
@@ -170,7 +186,7 @@ struct DayTrajectoryView: View {
     /// `qualifiedStays` and `totalMinutes` here are scoped to this day only.
     private func rankings() -> [PlaceRanking] {
         let range = dayRange
-        return dayPlaces.map { place in
+        return liveDayPlaces.map { place in
             let visitsToday = place.visits.filter {
                 $0.arrivalDate >= range.start && $0.arrivalDate < range.end
             }
