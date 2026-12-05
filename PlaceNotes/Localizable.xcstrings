@@ -427,16 +427,6 @@
         }
       }
     },
-    "Monthly" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每月"
-          }
-        }
-      }
-    },
     "New Custom Category" : {
       "localizations" : {
         "zh-Hans" : {
@@ -869,26 +859,6 @@
         }
       }
     },
-    "Visit places with tracking enabled to search them here." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开启追踪并到访一些地点后，即可在此搜索。"
-          }
-        }
-      }
-    },
-    "Visit places with tracking enabled to see your frequent spots." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开启追踪并到访一些地点后，即可在此查看常去之处。"
-          }
-        }
-      }
-    },
     "Visits by Time of Day" : {
       "localizations" : {
         "zh-Hans" : {
@@ -905,16 +875,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每月到访"
-          }
-        }
-      }
-    },
-    "Weekly" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每周"
           }
         }
       }
@@ -1621,16 +1581,6 @@
         }
       }
     },
-    "Clear" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除"
-          }
-        }
-      }
-    },
     "Correct" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1935,16 +1885,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已收集的反馈"
-          }
-        }
-      }
-    },
-    "Frequent Places" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "常去地点"
           }
         }
       }
@@ -2265,16 +2205,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "待上传"
-          }
-        }
-      }
-    },
-    "Period" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "周期"
           }
         }
       }
@@ -3470,6 +3400,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开这个地点"
+          }
+        }
+      }
+    },
+    "Hottest" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最常去"
+          }
+        }
+      }
+    },
+    "Recent" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近去过"
+          }
+        }
+      }
+    },
+    "Sort" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排序"
+          }
+        }
+      }
+    },
+    "Sort and filter" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排序与筛选"
+          }
+        }
+      }
+    },
+    "Clear filters" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除筛选"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已开启"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关闭"
+          }
+        }
+      }
+    },
+    "No Matching Places" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有符合的地点"
+          }
+        }
+      }
+    },
+    "No place matches the filters that are on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有地点符合当前的筛选条件。"
+          }
+        }
+      }
+    },
+    "Places you stay at or take a photo at are listed here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你停留过或拍过照的地点会列在这里。"
           }
         }
       }

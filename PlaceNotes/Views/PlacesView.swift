@@ -2,47 +2,37 @@ import SwiftUI
 
 struct PlacesView: View {
     @State private var shell = PlacesShellState()
-    @State private var searchText = ""
-    @State private var isSearching = false
-    @State private var showFilters = false
-    @State private var filters = PlaceFilters()
 
     private var mode: Binding<PlacesMode> {
         Binding(get: { shell.mode }, set: { shell.select($0) })
     }
 
+    private var isSearching: Binding<Bool> {
+        Binding(get: { shell.isSearching }, set: { shell.setSearching($0) })
+    }
+
     var body: some View {
         ZStack {
             if shell.mapWasShown {
-                FrequentPlacesMapView()
+                FrequentPlacesMapView(filters: shell.filters)
                     .keptAlive(shown: shell.mode == .map)
+                    .zIndex(shell.mode == .map ? 1 : 0)
             }
-            PlacesList(searchText: searchText, showFilters: showFilters, filters: $filters)
+            PlacesList(searchText: shell.searchText, sort: shell.sort, filters: $shell.filters)
                 .keptAlive(shown: shell.mode == .list)
+                .zIndex(shell.mode == .list ? 1 : 0)
         }
         .navigationTitle(Text("tab.places"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
-            text: $searchText,
-            isPresented: $isSearching,
+            text: $shell.searchText,
+            isPresented: isSearching,
             placement: .navigationBarDrawer(displayMode: .always),
             prompt: "Name, category, city, or state"
         )
-        .onChange(of: isSearching) { _, active in
-            shell.setSearching(active)
-        }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if shell.mode == .list {
-                    Button {
-                        withAnimation {
-                            showFilters.toggle()
-                        }
-                    } label: {
-                        Image(systemName: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                    }
-                    .accessibilityLabel("Filters")
-                }
+                PlacesFilterMenu(sort: $shell.sort, filters: $shell.filters, showsSort: shell.mode == .list)
                 Picker("View", selection: mode) {
                     ForEach(PlacesMode.allCases, id: \.self) { mode in
                         Text(mode.title).tag(mode)

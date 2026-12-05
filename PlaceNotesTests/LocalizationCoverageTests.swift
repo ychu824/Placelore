@@ -296,7 +296,7 @@ final class LocalizationCoverageTests: XCTestCase {
         XCTAssertEqual(try found("ContentUnavailableView(\n    \"No Places Yet\",\n    systemImage: \"map\"\n)"), ["No Places Yet"])
         XCTAssertEqual(try found(#"Button(isMerged ? "Split" : "Undo") { undo() }"#), ["Split", "Undo"])
         XCTAssertEqual(try found(#".navigationTitle(entry == nil ? "New Entry" : "Edit Entry")"#), ["Edit Entry", "New Entry"])
-        XCTAssertEqual(try found(#"FilterChip(title: "City", selection: $city)"#), ["City"])
+        XCTAssertEqual(try found(#"PlacesFilterChoice(title: "City", systemImage: "map", selection: $city)"#), ["City"])
         XCTAssertEqual(try found(#"String(localized: "Saving photo…", bundle: bundle)"#), ["Saving photo…"])
         XCTAssertEqual(
             try found("var title: LocalizedStringResource {\n    switch self {\n    case .list: return \"List\"\n    case .map: \"Map\"\n    }\n}"),

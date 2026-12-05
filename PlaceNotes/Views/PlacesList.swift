@@ -2,223 +2,125 @@ import SwiftUI
 import SwiftData
 
 struct PlacesList: View {
-    @Environment(\.modelContext) private var modelContext
     @Query private var places: [Place]
-    @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject private var settings: AppSettings
 
     let searchText: String
-    let showFilters: Bool
+    let sort: PlaceSort
     @Binding var filters: PlaceFilters
 
-    private var availableCategories: [String] {
-        Array(Set(places.compactMap(\.category))).sorted()
-    }
-
-    private var availableCities: [String] {
-        Array(Set(places.compactMap(\.city))).sorted()
-    }
-
-    private var availableStates: [String] {
-        Array(Set(places.compactMap(\.state))).sorted()
-    }
-
-    private var filteredPlaces: [Place] {
-        let minStay = settings.minStayMinutes
-        // Qualified stats are computed once per place up front — calling
-        // qualifiedStayCount/totalQualifiedMinutes inside the sort comparator
-        // re-filters the whole visit array on every comparison.
-        return places
-            .compactMap { place -> (place: Place, stays: Int, minutes: Int)? in
-                let qualified = place.qualifiedStays(minMinutes: minStay)
-                guard !qualified.isEmpty else { return nil }
-                let minutes = qualified.reduce(0) { $0 + $1.durationMinutes }
-                return (place, qualified.count, minutes)
-            }
-            .filter { entry in
-                let place = entry.place
-                if searchText.isEmpty { return true }
-                let query = searchText.lowercased()
-                return place.displayName.lowercased().contains(query)
-                    || (place.name.lowercased().contains(query))
-                    || (place.nickname?.lowercased().contains(query) ?? false)
-                    || (place.category?.lowercased().contains(query) ?? false)
-                    || (place.category.map { PlaceCategorizer.localizedLabel(for: $0).lowercased().contains(query) } ?? false)
-                    || (place.city?.lowercased().contains(query) ?? false)
-                    || (place.state?.lowercased().contains(query) ?? false)
-            }
-            .filter { entry in
-                if let cat = filters.category { return entry.place.category == cat }
-                return true
-            }
-            .filter { entry in
-                if let city = filters.city { return entry.place.city == city }
-                return true
-            }
-            .filter { entry in
-                if let state = filters.state { return entry.place.state == state }
-                return true
-            }
-            .sorted { ($0.stays, $0.minutes) > ($1.stays, $1.minutes) }
-            .map(\.place)
-    }
+    @State private var editRequest: PlaceEditRequest?
 
     var body: some View {
-        VStack(spacing: 0) {
-            if showFilters {
-                filterBar
-            }
+        let listed = PlaceCatalog.items(from: places, minStayMinutes: settings.minStayMinutes)
+        let shown = PlaceCatalog.sorted(
+            listed.filter { filters.matches($0.place) && PlaceCatalog.matches($0.place, query: searchText) },
+            by: sort
+        )
 
-            if filteredPlaces.isEmpty {
-                Spacer()
-                if searchText.isEmpty && !filters.isActive {
-                    ContentUnavailableView(
-                        "No Places Yet",
-                        systemImage: "magnifyingglass",
-                        description: Text("Visit places with tracking enabled to search them here.")
-                    )
-                } else {
-                    ContentUnavailableView.search(text: searchText)
-                }
-                Spacer()
+        Group {
+            if listed.isEmpty {
+                ContentUnavailableView(
+                    "No Places Yet",
+                    systemImage: "mappin.slash",
+                    description: Text("Places you stay at or take a photo at are listed here.")
+                )
+            } else if shown.isEmpty {
+                PlacesListNoMatch(searchText: searchText, filters: $filters)
             } else {
-                List(filteredPlaces, id: \.id) { place in
-                    SearchPlaceRow(place: place, minStayMinutes: settings.minStayMinutes)
-                        .themeListRow()
+                List(shown) { item in
+                    NavigationLink {
+                        PlaceDetailView(place: item.place)
+                    } label: {
+                        PlaceListRow(item: item)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button {
+                            editRequest = PlaceEditRequest(.delete, item.place)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        .tint(.red)
+
+                        Button {
+                            editRequest = PlaceEditRequest(.rename, item.place)
+                        } label: {
+                            Label("Rename", systemImage: "pencil")
+                        }
+                        .tint(Color.theme(.accentSolid))
+
+                        Button {
+                            editRequest = PlaceEditRequest(.recategorize, item.place)
+                        } label: {
+                            Label("Category", systemImage: "tag")
+                        }
+                        .tint(Color(.systemGray))
+                    }
+                    .themeListRow()
                 }
                 .listStyle(.insetGrouped)
                 .contentMargins(.top, Theme.Spacing.small, for: .scrollContent)
                 .themeListGround()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.theme(.background))
-    }
-
-    private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Theme.Spacing.small) {
-                FilterChip(
-                    title: "Category",
-                    selection: $filters.category,
-                    options: availableCategories,
-                    display: { PlaceCategorizer.localizedLabel(for: $0) }
-                )
-
-                FilterChip(
-                    title: "City",
-                    selection: $filters.city,
-                    options: availableCities
-                )
-
-                FilterChip(
-                    title: "State",
-                    selection: $filters.state,
-                    options: availableStates
-                )
-
-                if filters.isActive {
-                    Button("Clear") {
-                        filters = PlaceFilters()
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                }
-            }
-            .padding(.horizontal, Theme.Spacing.cardPadding)
-            .padding(.vertical, Theme.Spacing.small)
-        }
-        .background(.theme(.background))
+        .placeEditing($editRequest)
     }
 }
 
-private struct FilterChip: View {
-    let title: LocalizedStringResource
-    @Binding var selection: String?
-    let options: [String]
-    var display: (String) -> String = { $0 }
+private struct PlacesListNoMatch: View {
+    let searchText: String
+    @Binding var filters: PlaceFilters
+
+    private var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
-        Menu {
-            Button("All") {
-                selection = nil
-            }
-            ForEach(options, id: \.self) { option in
-                Button {
-                    selection = option
-                } label: {
-                    HStack {
-                        Text(display(option))
-                        if selection == option {
-                            Image(systemName: "checkmark")
-                        }
-                    }
+        if isSearching && !filters.isActive {
+            ContentUnavailableView.search(text: searchText)
+        } else {
+            ContentUnavailableView {
+                Label("No Matching Places", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("No place matches the filters that are on.")
+            } actions: {
+                Button("Clear filters") {
+                    filters = PlaceFilters()
                 }
             }
-        } label: {
-            HStack(spacing: 4) {
-                Group {
-                    if let selection {
-                        Text(display(selection))
-                    } else {
-                        Text(title)
-                    }
-                }
-                .font(.caption)
-                Image(systemName: "chevron.down")
-                    .font(.caption2)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(selection != nil ? Color.theme(.accent).opacity(0.15) : Color.theme(.fill))
-            .foregroundStyle(selection != nil ? Color.theme(.accent) : Color.theme(.textPrimary))
-            .clipShape(Capsule())
         }
     }
 }
 
-private struct SearchPlaceRow: View {
-    let place: Place
-    let minStayMinutes: Int
+private struct PlaceListRow: View {
+    let item: PlaceListItem
 
     var body: some View {
-        PlaceRowLayout(glyph: PlaceGlyph(place: place)) {
-            nameAndPlace
+        PlaceRowLayout(glyph: PlaceGlyph(place: item.place)) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.place.displayName)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.theme(.textPrimary))
+
+                if item.place.displayName != item.place.name {
+                    Text(item.place.name)
+                        .font(.caption2)
+                        .foregroundStyle(.theme(.textSecondary))
+                }
+
+                PlaceSubtitle(category: item.place.category, location: item.place.cityAndState)
+            }
         } trailing: { alignment in
-            PlaceCounts(place: place, minStayMinutes: minStayMinutes, alignment: alignment)
+            VStack(alignment: alignment, spacing: 4) {
+                Text("\(item.visitCount) visits")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.theme(.accent))
+                HeatChip(intensity: FlameIntensity(visitCount: item.visitCount))
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-    }
-
-    private var nameAndPlace: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(place.displayName)
-                .font(.body.weight(.medium))
-
-            if place.nickname != nil {
-                Text(place.name)
-                    .font(.caption2)
-                    .foregroundStyle(.theme(.textSecondary))
-            }
-
-            PlaceSubtitle(category: place.category, location: place.cityAndState)
-        }
-    }
-}
-
-private struct PlaceCounts: View {
-    let place: Place
-    let minStayMinutes: Int
-    let alignment: HorizontalAlignment
-
-    var body: some View {
-        VStack(alignment: alignment, spacing: 3) {
-            Text("\(place.qualifiedStayCount(minMinutes: minStayMinutes)) visits")
-                .font(.subheadline.bold())
-                .foregroundStyle(Color.accentColor)
-            Text(DurationText.short(minutes: place.totalQualifiedMinutes(minMinutes: minStayMinutes)))
-                .font(.caption)
-                .foregroundStyle(.theme(.textSecondary))
-        }
     }
 }

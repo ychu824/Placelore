@@ -20,6 +20,8 @@ struct FrequentPlacesMapView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isOnScreen) private var isOnScreen
 
+    var filters = PlaceFilters()
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             // A map that keeps laying out in the background blocks the main
@@ -141,6 +143,11 @@ struct FrequentPlacesMapView: View {
             viewModel.refresh(places: places)
             rebuildAnnotations()
         }
+        // The camera stays where it is: a filter says which pins, not where
+        // to look.
+        .onChange(of: filters) { _, _ in
+            rebuildAnnotations()
+        }
         .alert("Tracking Disabled", isPresented: $showTrackingAlert) {
             Button("Enable Tracking") {
                 trackingViewModel.enable()
@@ -156,30 +163,11 @@ struct FrequentPlacesMapView: View {
     /// Captures display-affecting properties so onChange fires on rename / category
     /// edits — `[Place]` alone compares by reference and stays "equal" after a rename.
     private var placesDisplayKey: [String] {
-        places.map { "\($0.id)|\($0.displayName)|\($0.emoji)" }
+        places.map { "\($0.id)|\($0.displayName)|\($0.emoji)|\($0.category ?? "")" }
     }
 
-    /// Builds a combined ranking list: frequent places from the viewModel plus
-    /// any recently-visited place that didn't clear the frequency threshold —
-    /// short stays below `minStayMinutes` (e.g. the 24-minute "Unknown Place")
-    /// and photo quick-captures with a journal entry. These are still real
-    /// persisted places shown in the day trajectory, so without this they go
-    /// missing from the map and the user can't open their detail sheet.
     private func mapRankings() -> [PlaceRanking] {
-        var rankings = Array(viewModel.monthlyPlaces.prefix(50))
-        let included = Set(rankings.map { $0.place.id })
-        let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? .distantPast
-        let extras = places
-            .filter { place in
-                guard !included.contains(place.id) else { return false }
-                return !place.journalEntries.isEmpty
-                    || place.visits.contains { $0.arrivalDate >= cutoff }
-            }
-            .map { PlaceRanking(place: $0, qualifiedStays: 0, totalMinutes: 0) }
-        rankings.append(contentsOf: extras)
-        // `Place.id` is not unique in the store, and two annotations with one
-        // identity are undefined behaviour in the map.
-        return MapClustering.unique(rankings) { $0.place.id }
+        MapPlaces.rankings(places: places, monthly: viewModel.monthlyPlaces, filters: filters)
     }
 
     /// `.automatic` cannot do this: it fits the annotations, and they are
