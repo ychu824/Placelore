@@ -1,0 +1,127 @@
+import XCTest
+import SwiftData
+@testable import PlaceNotes
+
+@MainActor
+final class StayEntriesTests: XCTestCase {
+
+    private var container: ModelContainer!
+    private var place: Place!
+    private let arrival = Date(timeIntervalSince1970: 1_780_000_000)
+    private var departure: Date { arrival.addingTimeInterval(3600) }
+
+    override func setUp() {
+        super.setUp()
+        container = try! ModelContainer(
+            for: Place.self, Visit.self, JournalEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        place = Place(name: "Cafe", latitude: 37.77, longitude: -122.42)
+        container.mainContext.insert(place)
+    }
+
+    override func tearDown() {
+        place = nil
+        container = nil
+        super.tearDown()
+    }
+
+    private func makeStay(departure: Date?) -> Visit {
+        let stay = Visit(arrivalDate: arrival, departureDate: departure, place: place)
+        place.visits.append(stay)
+        return stay
+    }
+
+    @discardableResult
+    private func makeEntry(
+        title: String = "",
+        body: String = "",
+        at date: Date,
+        photos: [String] = [],
+        tiedTo stay: Visit? = nil
+    ) -> JournalEntry {
+        let entry = JournalEntry(title: title, body: body, date: date, photoAssetIdentifiers: photos)
+        container.mainContext.insert(entry)
+        place.journalEntries.append(entry)
+        stay?.journalEntries.append(entry)
+        return entry
+    }
+
+    func testAnEntryTiedToTheStayBelongsWhateverItsDate() {
+        let stay = makeStay(departure: departure)
+        let entry = makeEntry(body: "Later thought", at: departure.addingTimeInterval(86_400), tiedTo: stay)
+
+        XCTAssertEqual(StayEntries.belonging(to: stay).map(\.id), [entry.id])
+    }
+
+    func testAnUntiedEntryAtThePlaceBelongsFromFiveMinutesBeforeToFiveMinutesAfter() {
+        let stay = makeStay(departure: departure)
+        let early = makeEntry(body: "Early", at: arrival.addingTimeInterval(-300))
+        let late = makeEntry(body: "Late", at: departure.addingTimeInterval(300))
+
+        XCTAssertEqual(StayEntries.belonging(to: stay).map(\.id), [early.id, late.id])
+    }
+
+    func testAnUntiedEntryOutsideTheWindowDoesNotBelong() {
+        let stay = makeStay(departure: departure)
+        makeEntry(body: "Too early", at: arrival.addingTimeInterval(-301))
+        makeEntry(body: "Too late", at: departure.addingTimeInterval(301))
+
+        XCTAssertTrue(StayEntries.belonging(to: stay).isEmpty)
+    }
+
+    func testAnEntryTiedToAnotherStayDoesNotBelong() {
+        let stay = makeStay(departure: departure)
+        let other = Visit(arrivalDate: departure.addingTimeInterval(60), departureDate: departure.addingTimeInterval(1800), place: place)
+        place.visits.append(other)
+        makeEntry(body: "Theirs", at: departure.addingTimeInterval(120), tiedTo: other)
+
+        XCTAssertTrue(StayEntries.belonging(to: stay).isEmpty)
+    }
+
+    func testAStayInProgressTakesUntiedEntriesUpToNow() {
+        let stay = makeStay(departure: nil)
+        let entry = makeEntry(body: "Still here", at: arrival.addingTimeInterval(7200))
+
+        XCTAssertEqual(
+            StayEntries.belonging(to: stay, now: arrival.addingTimeInterval(7300)).map(\.id),
+            [entry.id]
+        )
+        XCTAssertTrue(StayEntries.belonging(to: stay, now: arrival.addingTimeInterval(3600)).isEmpty)
+    }
+
+    func testEntriesComeInTheOrderTheyWereWritten() {
+        let stay = makeStay(departure: departure)
+        let second = makeEntry(body: "Second", at: arrival.addingTimeInterval(1800))
+        let first = makeEntry(body: "First", at: arrival.addingTimeInterval(600), tiedTo: stay)
+
+        XCTAssertEqual(StayEntries.belonging(to: stay).map(\.id), [first.id, second.id])
+    }
+
+    func testAStayWithoutEntriesHasNoNote() {
+        XCTAssertNil(StayEntries.note(for: makeStay(departure: departure)))
+    }
+
+    func testANoteLeadsWithTheFirstLineOfTextAndCountsEveryPhoto() {
+        let stay = makeStay(departure: departure)
+        makeEntry(at: arrival.addingTimeInterval(60), photos: ["a"], tiedTo: stay)
+        makeEntry(body: "\n  Window seat  \nSecond line", at: arrival.addingTimeInterval(600), photos: ["b", "c"], tiedTo: stay)
+        makeEntry(body: "A later entry", at: arrival.addingTimeInterval(900), tiedTo: stay)
+
+        XCTAssertEqual(StayEntries.note(for: stay), StayNote(firstLine: "Window seat", photoCount: 3))
+    }
+
+    func testATitleLeadsTheNoteWhenTheEntryHasOne() {
+        let stay = makeStay(departure: departure)
+        makeEntry(title: " Morning ", body: "Flat white", at: arrival.addingTimeInterval(60), tiedTo: stay)
+
+        XCTAssertEqual(StayEntries.note(for: stay)?.firstLine, "Morning")
+    }
+
+    func testANoteOfPhotosAloneHasNoLine() {
+        let stay = makeStay(departure: departure)
+        makeEntry(body: "  \n ", at: arrival.addingTimeInterval(60), photos: ["a"], tiedTo: stay)
+
+        XCTAssertEqual(StayEntries.note(for: stay), StayNote(firstLine: nil, photoCount: 1))
+    }
+}

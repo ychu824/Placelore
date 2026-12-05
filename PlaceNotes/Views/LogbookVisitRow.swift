@@ -9,13 +9,7 @@ struct LogbookVisitRow: View {
     var onOpenFeedback: (() -> Void)?
 
     private var hasPhoto: Bool {
-        let start = visit.arrivalDate.addingTimeInterval(-5 * 60)
-        let end = (visit.departureDate ?? visit.arrivalDate).addingTimeInterval(5 * 60)
-        return place.journalEntries.contains { entry in
-            !entry.photoAssetIdentifiers.isEmpty &&
-            entry.date >= start &&
-            entry.date <= end
-        }
+        (StayEntries.note(for: visit)?.photoCount ?? 0) > 0
     }
 
     var body: some View {
