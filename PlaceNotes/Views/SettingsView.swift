@@ -458,12 +458,6 @@ struct SettingsView: View {
     }
 
     private var totalTrackedTimeText: String {
-        let totalMinutes = places.reduce(0) { $0 + $1.totalTrackedMinutes }
-        if totalMinutes < 60 {
-            return "\(totalMinutes) min"
-        }
-        let hours = totalMinutes / 60
-        let mins = totalMinutes % 60
-        return mins > 0 ? "\(hours) hr \(mins) min" : "\(hours) hr"
+        DurationText.short(minutes: places.reduce(0) { $0 + $1.totalTrackedMinutes })
     }
 }

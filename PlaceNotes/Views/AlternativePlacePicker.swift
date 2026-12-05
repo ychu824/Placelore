@@ -114,7 +114,7 @@ struct AlternativePlacePicker: View {
                 }
             } message: {
                 if let candidate = pendingCandidate {
-                    Text("Change this visit from \"\(visit.place?.displayName ?? "Unknown")\" to \"\(candidate.name)\"?")
+                    Text("Change this visit from \"\(visit.place?.displayName ?? String(localized: "Unknown Place"))\" to \"\(candidate.name)\"?")
                 }
             }
         }

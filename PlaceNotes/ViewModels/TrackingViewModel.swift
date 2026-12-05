@@ -83,7 +83,7 @@ final class TrackingViewModel: ObservableObject {
         case .paused:
             if let remaining = state.pauseTimeRemaining, remaining > 0 {
                 newStatus = String(localized: "Tracking Paused")
-                newRemaining = formatTimeRemaining(remaining)
+                newRemaining = Self.remainingText(remaining)
             } else {
                 newStatus = String(localized: "Tracking Active")
                 newRemaining = nil
@@ -94,14 +94,14 @@ final class TrackingViewModel: ObservableObject {
         setDisplayTimerRunning(newRemaining != nil)
     }
 
-    private func formatTimeRemaining(_ interval: TimeInterval) -> String {
+    nonisolated static func remainingText(_ interval: TimeInterval, bundle: Bundle = .main) -> String {
         let hours = Int(interval) / 3600
         let minutes = (Int(interval) % 3600) / 60
         let seconds = Int(interval) % 60
         if hours > 0 {
-            return String(format: "Resumes in %dh %02dm", hours, minutes)
+            return String(localized: "Resumes in \(hours)h \(minutes, specifier: "%02lld")m", bundle: bundle)
         } else {
-            return String(format: "Resumes in %dm %02ds", minutes, seconds)
+            return String(localized: "Resumes in \(minutes)m \(seconds, specifier: "%02lld")s", bundle: bundle)
         }
     }
 }

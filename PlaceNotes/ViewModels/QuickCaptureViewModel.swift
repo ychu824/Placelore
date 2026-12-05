@@ -104,7 +104,7 @@ final class QuickCaptureViewModel: ObservableObject {
             guard let self else { return }
             guard let filename = PhotoStorage.saveImage(image) else {
                 logger.error("PhotoStorage.saveImage returned nil")
-                await MainActor.run { self.state = .error("Couldn't save photo to disk.") }
+                await MainActor.run { self.state = .error(String(localized: "Couldn't save photo to disk.")) }
                 return
             }
             await self.continueAfterPhoto(photoAssetId: filename, exifLocation: exifLocation)

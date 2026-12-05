@@ -88,7 +88,7 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
         let now = base.addingTimeInterval(45)
         XCTAssertEqual(
             CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now),
-            String(localized: "Just arrived")
+            "Just arrived"
         )
     }
 
@@ -96,48 +96,48 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
         let now = base.addingTimeInterval(59)
         XCTAssertEqual(
             CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now),
-            String(localized: "Just arrived")
+            "Just arrived"
         )
     }
 
     func testElapsedAtOneMinuteShowsMinutes() {
         let now = base.addingTimeInterval(60)
-        let expected = String(format: String(localized: "Arrived %lldm ago"), 1)
+        let expected = "Arrived 1m ago"
         XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
     }
 
     func testElapsedAtFiftyNineMinutesShowsMinutes() {
         let now = base.addingTimeInterval(59 * 60)
-        let expected = String(format: String(localized: "Arrived %lldm ago"), 59)
+        let expected = "Arrived 59m ago"
         XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
     }
 
     func testElapsedAtOneHourShowsHoursAndMinutes() {
         let now = base.addingTimeInterval(3600 + 720)   // 1h 12m
-        let expected = String(format: String(localized: "Arrived %lldh %lldm ago"), 1, 12)
+        let expected = "Arrived 1h 12m ago"
         XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
     }
 
     func testElapsedAtTwentyThreeHoursShowsHoursAndMinutes() {
         let now = base.addingTimeInterval(23 * 3600 + 59 * 60)
-        let expected = String(format: String(localized: "Arrived %lldh %lldm ago"), 23, 59)
+        let expected = "Arrived 23h 59m ago"
         XCTAssertEqual(CurrentlyAtFormatter.elapsed(arrivalDate: base, now: now), expected)
     }
 
     func testPriorVisitsZeroReadsFirstVisit() {
-        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(0), String(localized: "First visit here"))
+        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(0), "First visit here")
     }
 
     func testPriorVisitsOneIsSingular() {
-        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(1), String(localized: "\(1) prior visits"))
+        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(1), "1 prior visit")
     }
 
     func testPriorVisitsManyIsPlural() {
-        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(22), String(localized: "\(22) prior visits"))
+        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(22), "22 prior visits")
     }
 
     func testPriorVisitsNegativeClampsToFirst() {
-        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(-1), String(localized: "First visit here"))
+        XCTAssertEqual(CurrentlyAtFormatter.priorVisits(-1), "First visit here")
     }
 
     // MARK: - Live Activity (Dynamic Island) content state

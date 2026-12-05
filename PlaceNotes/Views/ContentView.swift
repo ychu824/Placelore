@@ -148,8 +148,8 @@ private struct BackgroundWorkPill: View {
 
     private var label: String {
         switch state {
-        case .savingPhoto: return "Saving photo…"
-        case .resolvingPlace: return "Resolving place…"
+        case .savingPhoto: return String(localized: "Saving photo…")
+        case .resolvingPlace: return String(localized: "Resolving place…")
         default: return ""
         }
     }

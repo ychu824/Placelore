@@ -112,10 +112,10 @@ struct PlaceStatsCharts: View {
 
     private func hourLabel(_ hour: Int) -> String {
         switch hour {
-        case 0:  return "12a"
-        case 6:  return "6a"
-        case 12: return "12p"
-        case 18: return "6p"
+        case 0:  return String(localized: "12a")
+        case 6:  return String(localized: "6a")
+        case 12: return String(localized: "12p")
+        case 18: return String(localized: "6p")
         default: return "\(hour)"
         }
     }

@@ -36,10 +36,8 @@ extension CaptureActivityAttributes.ContentState {
 
     /// Prior-visit subtitle matching the home card's wording.
     var priorVisitsText: String {
-        switch max(0, priorVisitCount) {
-        case 0: return "First visit here"
-        case 1: return "1 prior visit"
-        case let count: return "\(count) prior visits"
-        }
+        let count = max(0, priorVisitCount)
+        guard count > 0 else { return String(localized: "First visit here") }
+        return String(localized: "\(count) prior visits")
     }
 }

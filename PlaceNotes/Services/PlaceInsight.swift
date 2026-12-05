@@ -10,12 +10,22 @@ enum PlaceInsight {
     private enum Band: String {
         case morning, afternoon, evening, lateNight
 
-        var label: String {
+        // Whole sentences, so each language can order the words its own way.
+        var weekdaySentence: String {
             switch self {
-            case .morning:   return "mornings"
-            case .afternoon: return "afternoons"
-            case .evening:   return "evenings"
-            case .lateNight: return "late nights"
+            case .morning:   return String(localized: "Mostly weekday mornings here")
+            case .afternoon: return String(localized: "Mostly weekday afternoons here")
+            case .evening:   return String(localized: "Mostly weekday evenings here")
+            case .lateNight: return String(localized: "Mostly weekday late nights here")
+            }
+        }
+
+        var weekendSentence: String {
+            switch self {
+            case .morning:   return String(localized: "Mostly weekend mornings here")
+            case .afternoon: return String(localized: "Mostly weekend afternoons here")
+            case .evening:   return String(localized: "Mostly weekend evenings here")
+            case .lateNight: return String(localized: "Mostly weekend late nights here")
             }
         }
 
@@ -77,10 +87,9 @@ enum PlaceInsight {
             isWeekend($0.arrivalDate, calendar: calendar) == dominantIsWeekend
         }
         let band = dominantBand(in: matching, calendar: calendar)
-        let scope = dominantIsWeekend ? "weekend" : "weekday"
         return Insight(
             emoji: band.sunriseEmoji,
-            text: "Mostly \(scope) \(band.label) here"
+            text: dominantIsWeekend ? band.weekendSentence : band.weekdaySentence
         )
     }
 
@@ -93,7 +102,7 @@ enum PlaceInsight {
         guard share >= 0.25 else { return nil }
         return Insight(
             emoji: "⏰",
-            text: "Most visits land around \(hourLabel(peak.id))"
+            text: String(localized: "Most visits land around \(hourLabel(peak.id))")
         )
     }
 
@@ -109,15 +118,15 @@ enum PlaceInsight {
         let prior  = visits.filter { $0.arrivalDate >= priorStart  && $0.arrivalDate < recentStart      }.count
 
         guard prior > 0 else {
-            return recent >= 3 ? Insight(emoji: "📈", text: "You've been visiting more lately") : nil
+            return recent >= 3 ? Insight(emoji: "📈", text: String(localized: "You've been visiting more lately")) : nil
         }
 
         let change = Double(recent - prior) / Double(prior)
         if change >= 0.50 {
-            return Insight(emoji: "📈", text: "You've been visiting more lately")
+            return Insight(emoji: "📈", text: String(localized: "You've been visiting more lately"))
         }
         if change <= -0.50 {
-            return Insight(emoji: "📉", text: "Visits have slowed recently")
+            return Insight(emoji: "📉", text: String(localized: "Visits have slowed recently"))
         }
         return nil
     }
@@ -150,10 +159,10 @@ enum PlaceInsight {
 
     private static func hourLabel(_ hour: Int) -> String {
         switch hour {
-        case 0:        return "midnight"
-        case 12:       return "noon"
-        case 1...11:   return "\(hour)am"
-        default:       return "\(hour - 12)pm"
+        case 0:        return String(localized: "midnight")
+        case 12:       return String(localized: "noon")
+        case 1...11:   return String(localized: "\(hour)am")
+        default:       return String(localized: "\(hour - 12)pm")
         }
     }
 }

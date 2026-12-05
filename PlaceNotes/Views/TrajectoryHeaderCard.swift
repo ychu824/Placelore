@@ -32,7 +32,13 @@ struct TrajectoryHeaderCard: View {
 
     private var summaryString: String {
         guard let stats else { return "" }
-        return "\(stats.placeCount) places · \(stats.drawnPointCount)/\(stats.rawSampleCount) samples"
+        return Self.summary(places: stats.placeCount, drawn: stats.drawnPointCount, raw: stats.rawSampleCount)
+    }
+
+    static func summary(places: Int, drawn: Int, raw: Int, bundle: Bundle = .main) -> String {
+        let placeText = String(localized: "\(places) places", bundle: bundle)
+        let sampleText = String(localized: "\(drawn)/\(raw) samples", bundle: bundle)
+        return "\(placeText) · \(sampleText)"
     }
 
     var body: some View {

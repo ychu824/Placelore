@@ -661,7 +661,7 @@ struct CategoryPickerSheet: View {
                     if showCustomCategory {
                         VStack(spacing: 12) {
                             HStack(spacing: 12) {
-                                EmojiTextField(text: $customEmoji, placeholder: "Tap")
+                                EmojiTextField(text: $customEmoji, placeholder: String(localized: "Tap"))
                                     .frame(width: 56, height: 44)
                                     .background(.theme(.fill))
                                     .clipShape(RoundedRectangle(cornerRadius: 8))

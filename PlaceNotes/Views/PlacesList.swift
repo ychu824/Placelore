@@ -129,7 +129,7 @@ struct PlacesList: View {
 }
 
 private struct FilterChip: View {
-    let title: String
+    let title: LocalizedStringResource
     @Binding var selection: String?
     let options: [String]
 
@@ -152,8 +152,14 @@ private struct FilterChip: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text(selection ?? title)
-                    .font(.caption)
+                Group {
+                    if let selection {
+                        Text(selection)
+                    } else {
+                        Text(title)
+                    }
+                }
+                .font(.caption)
                 Image(systemName: "chevron.down")
                     .font(.caption2)
             }
