@@ -51,6 +51,7 @@ struct CurrentStaySection: View {
 
 struct CurrentlyAtCard: View {
     @Environment(\.isOnScreen) private var isOnScreen
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let visit: Visit
     let place: Place
@@ -83,23 +84,45 @@ struct CurrentlyAtCard: View {
     }
 
     private var label: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.small) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(.theme(.accent))
-                    .frame(width: 8, height: 8)
-                    .accessibilityHidden(true)
-                Text("Now at")
-                    .font(.caption.weight(.semibold))
-                    .textCase(.uppercase)
-                    .foregroundStyle(.theme(.accent))
+        Group {
+            // At these sizes the two do not share a line, and a row of two
+            // wrapped columns is harder to read than two lines.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    nowAt
+                    elapsed
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.small) {
+                    nowAt
+                    Spacer(minLength: 0)
+                    elapsed
+                }
             }
-            Spacer(minLength: 0)
-            TimelineView(.animation(minimumInterval: 60, paused: !isOnScreen)) { context in
-                Text(CurrentlyAtFormatter.elapsed(arrivalDate: visit.arrivalDate, now: context.date))
-                    .font(.themeNumeral(.title2))
-                    .foregroundStyle(.theme(.textPrimary))
-            }
+        }
+    }
+
+    private var nowAt: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(.theme(.accent))
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text("Now at")
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.theme(.accent))
+                .lineLimit(1)
+        }
+    }
+
+    private var elapsed: some View {
+        TimelineView(.animation(minimumInterval: 60, paused: !isOnScreen)) { context in
+            Text(CurrentlyAtFormatter.elapsed(arrivalDate: visit.arrivalDate, now: context.date))
+                .font(.themeNumeral(.title2))
+                .foregroundStyle(.theme(.textPrimary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
     }
 
@@ -120,13 +143,14 @@ struct CurrentlyAtCard: View {
     }
 
     private var actions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Spacing.small) {
-                buttons
-            }
-            VStack(spacing: Theme.Spacing.small) {
-                buttons
-            }
+        // By text size and not by fit: a button that fills its share of the
+        // row always fits, so `ViewThatFits` kept them side by side and the
+        // titles shrank to an ellipsis.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Theme.Spacing.small))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.small))
+        return layout {
+            buttons
         }
     }
 
