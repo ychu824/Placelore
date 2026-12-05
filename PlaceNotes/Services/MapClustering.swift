@@ -1,12 +1,95 @@
 import MapKit
+import SwiftUI
 
 enum ClusterTapAction {
     case zoom(MKCoordinateRegion)
     case list
 }
 
+struct ClusterCell: Equatable {
+    let latitude: Double
+    let longitude: Double
+}
+
+/// The map and a pill, in points. A cluster's cell is a pill's size on the
+/// screen, so that pills side by side do not cover each other.
+struct ClusterGrid: Equatable {
+    /// Until the map is measured.
+    static let phoneSize = CGSize(width: 393, height: 852)
+    /// Two places and a number of four figures, pulsing, with room below
+    /// for a place's name.
+    static let defaultPillSize = CGSize(width: 128, height: 56)
+    /// The padding, the gaps and the dot, which keep their size whatever
+    /// the text's.
+    static let fixedPillSize = CGSize(width: 40, height: 16)
+    /// Where the pins' text stops growing.
+    static let largestTextSize = DynamicTypeSize.accessibility1
+
+    var mapSize: CGSize
+    var pillSize: CGSize
+
+    static func pillSize(for textSize: DynamicTypeSize) -> CGSize {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(textSize, largestTextSize)))
+        // Asked of a large value: the answer is rounded to the screen's pixels.
+        let scale = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 1_000, compatibleWith: traits) / 1_000
+        return CGSize(
+            width: fixedPillSize.width + (defaultPillSize.width - fixedPillSize.width) * scale,
+            height: fixedPillSize.height + (defaultPillSize.height - fixedPillSize.height) * scale
+        )
+    }
+
+    /// As the map draws the region, the box around the view: on a turned map
+    /// its corners are out of sight. Of its two sides, the one that fills the
+    /// view sets the scale. The pills stay upright, so a cell holds a pill
+    /// turned the other way. A tilted map is not allowed for: its far side
+    /// holds more of the world than its near side.
+    func cell(for region: MKCoordinateRegion, heading: CLLocationDirection = 0) -> ClusterCell {
+        let map = mapSize.width > 0 && mapSize.height > 0 ? mapSize : Self.phoneSize
+        let turn = heading * .pi / 180
+        let across = abs(cos(turn))
+        let aslant = abs(sin(turn))
+        let south = max(region.center.latitude - region.span.latitudeDelta / 2, -Self.mercatorLimit)
+        let north = min(region.center.latitude + region.span.latitudeDelta / 2, Self.mercatorLimit)
+        let pointsPerRadian = min(
+            (map.width * across + map.height * aslant) / (region.span.longitudeDelta * .pi / 180),
+            (map.width * aslant + map.height * across) / (Self.mercator(north) - Self.mercator(south))
+        )
+        let pillEast = pillSize.width * across + pillSize.height * aslant
+        let pillNorth = pillSize.width * aslant + pillSize.height * across
+        // A degree of latitude is drawn shortest where the view comes
+        // nearest the equator. MapKit gives the middle of the view as a
+        // region's center, and the regions built here have the middle of
+        // their latitudes: each figure takes the reading that makes the cell
+        // larger, the height above and this edge here.
+        let edges = Self.edgesAroundTheMiddleOfTheView(region)
+        let nearestEquator = edges.south > 0 ? edges.south : (edges.north < 0 ? edges.north : 0)
+        return ClusterCell(
+            latitude: pillNorth / pointsPerRadian * cos(nearestEquator * .pi / 180) * 180 / .pi,
+            longitude: pillEast / pointsPerRadian * 180 / .pi
+        )
+    }
+
+    private static let mercatorLimit = 85.051_128_78
+
+    private static func mercator(_ latitude: Double) -> Double {
+        log(tan(.pi / 4 + latitude * .pi / 360))
+    }
+
+    /// Where the edges lie when the center is the middle of the view: at
+    /// equal Mercator distances from it, which in tangents of the half
+    /// angles is a product equal to the middle's squared.
+    private static func edgesAroundTheMiddleOfTheView(_ region: MKCoordinateRegion) -> (south: Double, north: Double) {
+        // Past half the globe the edges would come out swapped.
+        guard region.span.latitudeDelta < 180 else { return (-90, 90) }
+        let middle = tan(.pi / 4 + region.center.latitude * .pi / 360)
+        let apart = tan(region.span.latitudeDelta * .pi / 360) * (1 + middle * middle)
+        let south = (sqrt(apart * apart + 4 * middle * middle) - apart) / 2
+        let latitude = { (tangent: Double) in (2 * atan(tangent) - .pi / 2) * 180 / .pi }
+        return (latitude(south), latitude(south + apart))
+    }
+}
+
 enum MapClustering {
-    static let radiusFactor = 0.08
     static let zoomPadding = 1.4
     static let minimumSpanMeters = 300.0
     /// One place opens on its neighbourhood, not on its doorstep.
@@ -17,12 +100,20 @@ enum MapClustering {
 
     private static let metersPerDegree = 111_320.0
 
-    /// Greedy and anchor-based: each unused element absorbs the later ones
-    /// within `radius` of itself on both axes. Members are never compared with
-    /// each other, so a chain of near neighbours does not merge into one group.
     static func groups<Element>(
         of elements: [Element],
         radius: Double,
+        coordinate: (Element) -> CLLocationCoordinate2D
+    ) -> [[Element]] {
+        groups(of: elements, cell: ClusterCell(latitude: radius, longitude: radius), coordinate: coordinate)
+    }
+
+    /// Greedy and anchor-based: each unused element absorbs the later ones
+    /// within the cell around itself. Members are never compared with each
+    /// other, so a chain of near neighbours does not merge into one group.
+    static func groups<Element>(
+        of elements: [Element],
+        cell: ClusterCell,
         coordinate: (Element) -> CLLocationCoordinate2D
     ) -> [[Element]] {
         let coordinates = elements.map(coordinate)
@@ -37,9 +128,9 @@ enum MapClustering {
                 let latitudeGap = abs(coordinates[anchor].latitude - coordinates[other].latitude)
                 // The cheap test first: with every place in view, this
                 // runs for each pair of them.
-                guard latitudeGap < radius else { continue }
+                guard latitudeGap < cell.latitude else { continue }
                 let longitudeGap = abs(wrapped(coordinates[anchor].longitude - coordinates[other].longitude))
-                if longitudeGap < radius {
+                if longitudeGap < cell.longitude {
                     group.append(elements[other])
                     isUsed[other] = true
                 }
@@ -64,19 +155,6 @@ enum MapClustering {
             return nil
         }
         return region(holding: aroundTheFirst, minimumSpanMeters: overviewMinimumSpanMeters)
-    }
-
-    /// The mean position. Longitudes are measured from the first one, so
-    /// places either side of the antimeridian average to a point between
-    /// them and not to one on the far side of the globe.
-    static func centroid(of coordinates: [CLLocationCoordinate2D]) -> CLLocationCoordinate2D? {
-        guard let first = coordinates.first else { return nil }
-        let count = Double(coordinates.count)
-        let offset = coordinates.reduce(0) { $0 + wrapped($1.longitude - first.longitude) } / count
-        return CLLocationCoordinate2D(
-            latitude: coordinates.reduce(0) { $0 + $1.latitude } / count,
-            longitude: wrapped(first.longitude + offset)
-        )
     }
 
     /// A difference or sum of longitudes, brought back into -180...180.
@@ -193,8 +271,8 @@ enum MapClustering {
         return elements.filter { seen.insert(key($0)).inserted }
     }
 
-    static func canSeparate(_ coordinates: [CLLocationCoordinate2D], in region: MKCoordinateRegion) -> Bool {
-        groups(of: coordinates, radius: region.span.latitudeDelta * radiusFactor) { $0 }.count > 1
+    static func canSeparate(_ coordinates: [CLLocationCoordinate2D], in region: MKCoordinateRegion, grid: ClusterGrid) -> Bool {
+        groups(of: coordinates, cell: grid.cell(for: region)) { $0 }.count > 1
     }
 
     /// The map widens whichever axis its own aspect ratio needs, so the camera
@@ -207,10 +285,11 @@ enum MapClustering {
 
     static func tapAction(
         for coordinates: [CLLocationCoordinate2D],
-        visible: MKCoordinateRegion?
+        visible: MKCoordinateRegion?,
+        grid: ClusterGrid
     ) -> ClusterTapAction {
         let target = zoomRegion(for: coordinates)
-        guard canSeparate(coordinates, in: target) else { return .list }
+        guard canSeparate(coordinates, in: target, grid: grid) else { return .list }
         if let visible, hasReached(target, visible: visible) { return .list }
         return .zoom(target)
     }

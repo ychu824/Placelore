@@ -371,6 +371,25 @@ final class PlacesViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.emptiness, .noMatch)
     }
 
+    /// Clusters are gathered around the place their pill leads with, the
+    /// most visited; the map's own order stays this month's.
+    func testTheMapsPlacesAreAlsoGivenMostVisitedFirst() throws {
+        let office = try makePlace("Office", stayedDaysAgo: 2)
+        recordStay(at: office, daysAgo: 3)
+        recordStay(at: office, daysAgo: 4)
+        let home = try makePlace("Home", stayedDaysAgo: 5)
+        for daysAgo in 100...108 { recordStay(at: home, daysAgo: Double(daysAgo)) }
+        let shop = try makePlace("Shop", stayedDaysAgo: 200)
+        let park = try makePlace("Park", stayedDaysAgo: 300)
+        try context.save()
+
+        read([shop, office, park, home], range: .allTime)
+
+        XCTAssertEqual(Array(names.prefix(2)), ["Office", "Home"])
+        let theRest = names.filter { $0 == "Shop" || $0 == "Park" }
+        XCTAssertEqual(viewModel.mapClusterOrder.map(\.place.name), ["Home", "Office"] + theRest)
+    }
+
     /// What is said is of the places as they were read, like the pins.
     /// The map keeps the frequent place of an identifier, whatever the
     /// filters say of it, and so does what is said of any time.

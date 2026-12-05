@@ -16,6 +16,10 @@ final class PlacesViewModel: ObservableObject {
     /// them goes through every place's stays and entries, which is too
     /// much for every move of the camera with hundreds of places.
     @Published private(set) var mapRankings: [PlaceRanking] = []
+    /// The same places, most visited first: a cluster is gathered around,
+    /// and drawn on, the place its pill leads with. Sorted here, for the
+    /// same reason: counting a place's visits walks them.
+    @Published private(set) var mapClusterOrder: [PlaceRanking] = []
     /// A place, a stay or an entry that the last refresh read has changed
     /// since.
     @Published private(set) var isOutOfDate = false
@@ -87,6 +91,7 @@ final class PlacesViewModel: ObservableObject {
         }
         monthlyPlaces = read.monthly
         mapRankings = read.onMap
+        mapClusterOrder = read.onMap.mostVisitedFirst
         emptiness = MapEmptiness.reason(
             placesOnMap: read.onMap.count,
             hasPlacesOfAnyTime: read.hasPlacesOfAnyTime,

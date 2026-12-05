@@ -19,6 +19,156 @@ final class MapClusteringTests: XCTestCase {
         )
     }
 
+    // MARK: cell
+
+    private let grid = ClusterGrid(mapSize: CGSize(width: 400, height: 800), pillSize: CGSize(width: 112, height: 56))
+    private let equator = CLLocationCoordinate2D(latitude: 0, longitude: 0)
+
+    func testACellIsAPillOnTheScreen() {
+        let cell = grid.cell(for: region(latDelta: 0.08, lonDelta: 0.04, center: equator))
+        XCTAssertEqual(cell.latitude, 0.0056, accuracy: 1e-8)
+        XCTAssertEqual(cell.longitude, 0.0112, accuracy: 1e-8)
+    }
+
+    func testOnASmallerMapACellHoldsMoreOfTheWorld() {
+        let small = ClusterGrid(mapSize: CGSize(width: 320, height: 560), pillSize: CGSize(width: 112, height: 56))
+        let view = region(latDelta: 0.07, lonDelta: 0.04, center: equator)
+        XCTAssertEqual(small.cell(for: view).latitude, 0.007, accuracy: 1e-8)
+        XCTAssertEqual(small.cell(for: view).longitude, 0.014, accuracy: 1e-8)
+        XCTAssertEqual(grid.cell(for: view).latitude, 0.0056, accuracy: 1e-8)
+    }
+
+    func testAMapNotMeasuredYetIsTakenForAPhone() {
+        let unmeasured = ClusterGrid(mapSize: .zero, pillSize: CGSize(width: 112, height: 56))
+        let phone = ClusterGrid(mapSize: ClusterGrid.phoneSize, pillSize: CGSize(width: 112, height: 56))
+        let view = region(latDelta: 0.08, lonDelta: 0.04)
+        XCTAssertEqual(unmeasured.cell(for: view), phone.cell(for: view))
+    }
+
+    /// A zoom asks for a region of its own shape; the map shows more of the
+    /// axis its own shape needs.
+    func testACellFollowsTheScaleTheMapWillShow() {
+        let cell = grid.cell(for: region(latDelta: 0.002, lonDelta: 0.004, center: equator))
+        XCTAssertEqual(cell.latitude, 0.00056, accuracy: 1e-8)
+        XCTAssertEqual(cell.longitude, 0.00112, accuracy: 1e-8)
+    }
+
+    /// The map draws a degree of latitude shorter the nearer the equator.
+    /// MapKit gives the middle of the view as a region's center: between
+    /// 25° and 50° that is 38.58°, not 37.5°.
+    func testACellIsAsTallAsAPillAtTheEdgeNearestTheEquator() {
+        let north = grid.cell(for: region(latDelta: 25, lonDelta: 60, center: c(38.575243766, -100)))
+        let south = grid.cell(for: region(latDelta: 25, lonDelta: 60, center: c(-38.575243766, 140)))
+        XCTAssertEqual(north.latitude, 7.6129854, accuracy: 1e-6)
+        XCTAssertEqual(south.latitude, 7.6129854, accuracy: 1e-6)
+        XCTAssertEqual(north.longitude, 16.8, accuracy: 1e-9)
+    }
+
+    /// At 60° a degree of latitude is drawn twice as tall as at the equator,
+    /// so on a square map the view's height sets the scale.
+    func testFarFromTheEquatorTheLatitudeCanSetTheScale() {
+        let square = ClusterGrid(mapSize: CGSize(width: 400, height: 400), pillSize: CGSize(width: 112, height: 56))
+        let cell = square.cell(for: region(latDelta: 0.04, lonDelta: 0.04, center: c(60, 10)))
+        XCTAssertEqual(cell.longitude, 0.0224000, accuracy: 1e-6)
+        XCTAssertEqual(cell.latitude, 0.0056034, accuracy: 1e-6)
+    }
+
+    /// A region built here has the middle of its latitudes as its center;
+    /// taken as the middle of the view it would be drawn shorter, and the
+    /// cell would come out smaller than a pill.
+    func testTheHeightIsTakenAroundTheMiddleOfTheLatitudes() {
+        let square = ClusterGrid(mapSize: CGSize(width: 400, height: 400), pillSize: CGSize(width: 112, height: 56))
+        let cell = square.cell(for: region(latDelta: 30, lonDelta: 30, center: c(50, 10)))
+        XCTAssertEqual(cell.longitude, 13.6944329, accuracy: 1e-6)
+        XCTAssertEqual(cell.latitude, 5.7602960, accuracy: 1e-6)
+    }
+
+    /// The map's whole height, 360° of Mercator, sets the scale; measured
+    /// at the equator a pill's height is 56 / 800 of it.
+    func testAViewOfMoreThanTheGlobeIsMeasuredAtTheEquator() {
+        let cell = grid.cell(for: region(latDelta: 200, lonDelta: 60, center: c(0, 0)))
+        XCTAssertEqual(cell.latitude, 25.2, accuracy: 1e-6)
+    }
+
+    func testAViewAcrossTheEquatorIsMeasuredAtTheEquator() {
+        let cell = grid.cell(for: region(latDelta: 20, lonDelta: 20, center: c(5, 0)))
+        XCTAssertEqual(cell.latitude, 2.8, accuracy: 1e-9)
+    }
+
+    /// The pills stay upright on a turned map: a cell is the box around a
+    /// pill turned the other way.
+    func testOnATurnedMapACellIsTheBoxAroundATurnedPill() {
+        let sideways = grid.cell(for: region(latDelta: 0.04, lonDelta: 0.08, center: equator), heading: 90)
+        XCTAssertEqual(sideways.latitude, 0.0112, accuracy: 1e-8)
+        XCTAssertEqual(sideways.longitude, 0.0056, accuracy: 1e-8)
+        let aslant = grid.cell(for: region(latDelta: 0.0848528, lonDelta: 0.0848528, center: equator), heading: 45)
+        XCTAssertEqual(aslant.latitude, 0.0118794, accuracy: 1e-6)
+        XCTAssertEqual(aslant.longitude, 0.0118794, accuracy: 1e-6)
+    }
+
+    func testOnAMapTurnedRightRoundACellIsAPillAgain() {
+        let upsideDown = grid.cell(for: region(latDelta: 0.08, lonDelta: 0.04, center: equator), heading: 180)
+        XCTAssertEqual(upsideDown.latitude, 0.0056, accuracy: 1e-8)
+        XCTAssertEqual(upsideDown.longitude, 0.0112, accuracy: 1e-8)
+    }
+
+    func testOnATurnedMapPlacesNorthAndSouthThatLieSideBySideMerge() {
+        // 60 pt apart on the screen, across it.
+        let coords = [c(0, 0), c(0.006, 0)]
+        let cell = grid.cell(for: region(latDelta: 0.04, lonDelta: 0.08, center: equator), heading: 90)
+        XCTAssertEqual(MapClustering.groups(of: Array(coords.indices), cell: cell) { coords[$0] }, [[0, 1]])
+    }
+
+    func testAPillIsItsDefaultSizeAtTheDefaultTextSize() {
+        XCTAssertEqual(ClusterGrid.pillSize(for: .large), CGSize(width: 128, height: 56))
+        XCTAssertEqual(ClusterGrid.defaultPillSize, CGSize(width: 128, height: 56))
+    }
+
+    /// The padding, the gaps and the dot keep their size: only what is
+    /// written grows or shrinks.
+    func testAPillsPaddingKeepsItsSizeWithTheText() {
+        // The text at four fifths of its size.
+        let small = ClusterGrid.pillSize(for: .xSmall)
+        XCTAssertEqual(small.width, 40 + 88 * 0.8, accuracy: 0.01)
+        XCTAssertEqual(small.height, 16 + 40 * 0.8, accuracy: 0.01)
+        let large = ClusterGrid.pillSize(for: .accessibility1)
+        XCTAssertEqual((large.width - 40) / 88, (large.height - 16) / 40, accuracy: 1e-9)
+    }
+
+    func testAPillGrowsWithTheTextAndStopsWhereThePinsDo() {
+        let small = ClusterGrid.pillSize(for: .xSmall)
+        let large = ClusterGrid.pillSize(for: .large)
+        let firstAccessibility = ClusterGrid.pillSize(for: .accessibility1)
+        XCTAssertLessThan(small.width, large.width)
+        XCTAssertGreaterThan(firstAccessibility.width, large.width)
+        XCTAssertGreaterThan(firstAccessibility.height, large.height)
+        XCTAssertEqual(ClusterGrid.pillSize(for: .accessibility5), firstAccessibility)
+        XCTAssertEqual(ClusterGrid.largestTextSize, .accessibility1)
+    }
+
+    func testPlacesSideBySideThatTheirPillsWouldCoverMerge() {
+        // 100 pt apart, less than a pill is wide.
+        let coords = [c(0, 0), c(0, 0.010)]
+        let cell = grid.cell(for: region(latDelta: 0.08, lonDelta: 0.04, center: equator))
+        XCTAssertEqual(MapClustering.groups(of: Array(coords.indices), cell: cell) { coords[$0] }, [[0, 1]])
+    }
+
+    func testPlacesSideBySideWithRoomForBothPillsStayApart() {
+        // 120 pt apart.
+        let coords = [c(0, 0), c(0, 0.012)]
+        let cell = grid.cell(for: region(latDelta: 0.08, lonDelta: 0.04, center: equator))
+        XCTAssertEqual(MapClustering.groups(of: Array(coords.indices), cell: cell) { coords[$0] }, [[0], [1]])
+    }
+
+    func testPlacesAboveEachOtherMergeOnlyWithinAPillsHeight() {
+        let cell = grid.cell(for: region(latDelta: 0.08, lonDelta: 0.04, center: equator))
+        // 50 pt and 60 pt apart.
+        let near = [c(0, 0), c(0.005, 0)]
+        let far = [c(0, 0), c(0.006, 0)]
+        XCTAssertEqual(MapClustering.groups(of: Array(near.indices), cell: cell) { near[$0] }, [[0, 1]])
+        XCTAssertEqual(MapClustering.groups(of: Array(far.indices), cell: cell) { far[$0] }, [[0], [1]])
+    }
+
     // MARK: groups
 
     func testGroupsMergeElementsWithinRadiusOfTheAnchor() {
@@ -159,20 +309,6 @@ final class MapClusteringTests: XCTestCase {
         XCTAssertEqual(overview.span.latitudeDelta, 2_000.0 / 111_320.0, accuracy: 1e-9)
     }
 
-    // MARK: centroid
-
-    func testTheCentroidIsTheMeanPosition() throws {
-        let centroid = try XCTUnwrap(MapClustering.centroid(of: [c(10, 20), c(20, 40), c(30, 30)]))
-        XCTAssertEqual(centroid.latitude, 20, accuracy: 1e-9)
-        XCTAssertEqual(centroid.longitude, 30, accuracy: 1e-9)
-        XCTAssertNil(MapClustering.centroid(of: []))
-    }
-
-    func testTheCentroidOfPlacesEitherSideOfTheAntimeridianLiesBetweenThem() throws {
-        let centroid = try XCTUnwrap(MapClustering.centroid(of: [c(-17, 179.9), c(-17, -179.7)]))
-        XCTAssertEqual(centroid.longitude, -179.9, accuracy: 1e-9)
-    }
-
     // MARK: unique
 
     func testUniqueKeepsTheFirstOfEachKeyInOrder() {
@@ -181,14 +317,14 @@ final class MapClusteringTests: XCTestCase {
 
     // MARK: canSeparate / hasReached
 
-    func testCanSeparateMembersFurtherApartThanTheClusterRadius() {
+    func testCanSeparateMembersFurtherApartThanACell() {
         let coords = [c(37.770, -122.450), c(37.780, -122.430)]
-        XCTAssertTrue(MapClustering.canSeparate(coords, in: MapClustering.zoomRegion(for: coords)))
+        XCTAssertTrue(MapClustering.canSeparate(coords, in: MapClustering.zoomRegion(for: coords), grid: grid))
     }
 
     func testCannotSeparateMembersSharingASpot() {
         let coords = [c(37.775, -122.44), c(37.775, -122.44)]
-        XCTAssertFalse(MapClustering.canSeparate(coords, in: MapClustering.zoomRegion(for: coords)))
+        XCTAssertFalse(MapClustering.canSeparate(coords, in: MapClustering.zoomRegion(for: coords), grid: grid))
     }
 
     func testHasReachedWhenEitherAxisIsAtTheTarget() {
@@ -204,7 +340,7 @@ final class MapClusteringTests: XCTestCase {
 
     func testTapZoomsToTheMembers() {
         let coords = [c(37.770, -122.450), c(37.780, -122.430)]
-        guard case .zoom(let target) = MapClustering.tapAction(for: coords, visible: region(latDelta: 0.5, lonDelta: 0.5)) else {
+        guard case .zoom(let target) = MapClustering.tapAction(for: coords, visible: region(latDelta: 0.5, lonDelta: 0.5), grid: grid) else {
             return XCTFail("expected a zoom")
         }
         XCTAssertEqual(target.span.latitudeDelta, 0.014, accuracy: 1e-9)
@@ -212,24 +348,45 @@ final class MapClusteringTests: XCTestCase {
 
     func testTapZoomsWithoutAVisibleRegion() {
         let coords = [c(37.770, -122.450), c(37.780, -122.430)]
-        guard case .zoom = MapClustering.tapAction(for: coords, visible: nil) else {
+        guard case .zoom = MapClustering.tapAction(for: coords, visible: nil, grid: grid) else {
             return XCTFail("expected a zoom")
         }
     }
 
     func testTapListsMembersSharingASpot() {
         let coords = [c(37.775, -122.44), c(37.775, -122.44)]
-        guard case .list = MapClustering.tapAction(for: coords, visible: region(latDelta: 0.5, lonDelta: 0.5)) else {
+        guard case .list = MapClustering.tapAction(for: coords, visible: region(latDelta: 0.5, lonDelta: 0.5), grid: grid) else {
+            return XCTFail("expected the list")
+        }
+    }
+
+    /// The tap asks of the cell the map draws with: a zoom that leaves the
+    /// two in one pill would zoom again at every tap.
+    func testTapListsMembersSideBySideThatTheZoomLeavesInOnePill() {
+        // About 26 m apart east to west: the closest zoom shows them 30 pt
+        // apart on this map.
+        let coords = [c(37.775, -122.4400), c(37.775, -122.4397)]
+        guard case .list = MapClustering.tapAction(for: coords, visible: region(latDelta: 0.5, lonDelta: 0.5), grid: grid) else {
+            return XCTFail("expected the list")
+        }
+    }
+
+    /// The zoom's region is taller than the map's shape: the map shows more
+    /// of its width, and the cell is measured as the map will show it.
+    func testTapListsMembersAboveEachOtherThatTheZoomLeavesInOnePill() {
+        // About 30 m apart north to south.
+        let coords = [c(37.77500, -122.44), c(37.77527, -122.44)]
+        guard case .list = MapClustering.tapAction(for: coords, visible: region(latDelta: 0.5, lonDelta: 0.5), grid: grid) else {
             return XCTFail("expected the list")
         }
     }
 
     func testTapListsWhenCameraAlreadyReachedTarget() {
-        // About 40 m apart: separable on paper, but the first zoom did not split them.
-        let coords = [c(37.77500, -122.44), c(37.77536, -122.44)]
+        // About 60 m apart: separable on paper, but the first zoom did not split them.
+        let coords = [c(37.77500, -122.44), c(37.77555, -122.44)]
         let target = MapClustering.zoomRegion(for: coords)
         let afterFirstZoom = region(latDelta: target.span.latitudeDelta * 2, lonDelta: target.span.longitudeDelta)
-        guard case .list = MapClustering.tapAction(for: coords, visible: afterFirstZoom) else {
+        guard case .list = MapClustering.tapAction(for: coords, visible: afterFirstZoom, grid: grid) else {
             return XCTFail("expected the list")
         }
     }

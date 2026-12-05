@@ -15,6 +15,7 @@ struct FrequentPlacesMapView: View {
     @State private var hasOpened = false
     @State private var lastCamera: MapCamera?
     @State private var visibleRegion: MKCoordinateRegion?
+    @State private var visibleHeading: CLLocationDirection = 0
     @State private var cachedAnnotations: [any MapAnnotationItem] = []
     @State private var showTrackingAlert = false
     @State private var listedCluster: ClusterItem?
@@ -23,6 +24,8 @@ struct FrequentPlacesMapView: View {
     @State private var notePlace: Place?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isOnScreen) private var isOnScreen
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var mapSize: CGSize = .zero
 
     var filters = PlaceFilters()
     var range = MapTimeRange.month
@@ -33,7 +36,9 @@ struct FrequentPlacesMapView: View {
             // thread until the watchdog ends the app (#37), so it is taken
             // out while the scene is there.
             if scenePhase != .background {
-            Map(position: $cameraPosition, selection: $selectedPlace) {
+            // Not tilted: its far side would hold more of the world than its
+            // near side, and the pills there would cover each other.
+            Map(position: $cameraPosition, interactionModes: [.pan, .zoom, .rotate], selection: $selectedPlace) {
                 UserAnnotation()
 
                 ForEach(cachedAnnotations, id: \.id) { item in
@@ -57,6 +62,9 @@ struct FrequentPlacesMapView: View {
                 }
             }
             .mapStyle(.standard(showsTraffic: false))
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                mapSize = size
+            }
             .mapControls {
                 MapCompass()
                 MapScaleView()
@@ -64,11 +72,12 @@ struct FrequentPlacesMapView: View {
             .onMapCameraChange(frequency: .onEnd) { context in
                 let newRegion = context.region
                 lastCamera = context.camera
+                visibleHeading = context.camera.heading
 
                 // Only reached while there were no places to open on, so the
                 // camera is still `.automatic`. Lock in the first region
                 // MapKit reports: otherwise every rebuild shifts the auto-fit,
-                // which shifts the cluster radius, which shifts the annotation
+                // which shifts the cluster cells, which shifts the annotation
                 // set — a feedback loop that pegs the main thread on tab entry.
                 if !hasInitializedCamera {
                     hasInitializedCamera = true
@@ -136,6 +145,13 @@ struct FrequentPlacesMapView: View {
                 listedCluster = nil
             }
             .presentationDetents([.medium])
+        }
+        // The cells follow the map's size and the text's. A hidden map is
+        // rebuilt on its return.
+        .onChange(of: clusterGrid) {
+            if isOnScreen {
+                rebuildAnnotations()
+            }
         }
         .task {
             // This runs again when a place's screen is popped: from the
@@ -297,6 +313,7 @@ struct FrequentPlacesMapView: View {
         hasInitializedCamera = true
         cameraPosition = .region(region)
         visibleRegion = region
+        visibleHeading = 0
         return true
     }
 
@@ -310,9 +327,15 @@ struct FrequentPlacesMapView: View {
               ) else { return }
         cameraPosition = .region(region)
         self.visibleRegion = region
+        visibleHeading = 0
     }
 
-    /// Rebuilds annotations only when region or data changes — not on every render.
+    private var clusterGrid: ClusterGrid {
+        ClusterGrid(mapSize: mapSize, pillSize: ClusterGrid.pillSize(for: dynamicTypeSize))
+    }
+
+    /// Rebuilds annotations when the view, the places or the grid change —
+    /// not on every render.
     private func rebuildAnnotations() {
         let rankings = viewModel.mapRankings
         // A card for a place whose pin a filter took away would point at
@@ -322,42 +345,28 @@ struct FrequentPlacesMapView: View {
         }
         let newAnnotations: [any MapAnnotationItem]
         if let region = visibleRegion {
-            let clusterRadius = region.span.latitudeDelta * MapClustering.radiusFactor
             // Clustered whole and then cut down to those near the view: a
             // cluster is the same places wherever the camera is.
             newAnnotations = MapClustering.drawn(
-                clusterItems(from: rankings, radius: clusterRadius),
+                ClusterItem.annotations(
+                    for: viewModel.mapClusterOrder,
+                    cell: clusterGrid.cell(for: region, heading: visibleHeading)
+                ),
                 around: region
             ) { $0.coordinate }
         } else {
             newAnnotations = rankings.map { SingleItem(ranking: $0) }
         }
 
-        // Only update if annotation IDs actually changed — avoids triggering
-        // a Map re-layout that would fire onMapCameraChange again.
-        let oldIDs = cachedAnnotations.map(\.id)
-        let newIDs = newAnnotations.map(\.id)
-        if oldIDs != newIDs {
+        // Only when the pins changed: each new set costs the map a layout.
+        if !ClusterItem.drawsTheSame(cachedAnnotations, newAnnotations) {
             cachedAnnotations = newAnnotations
-        }
-    }
-
-    private func clusterItems(from rankings: [PlaceRanking], radius: Double) -> [any MapAnnotationItem] {
-        MapClustering.groups(of: rankings, radius: radius) { $0.place.coordinate }.map { group in
-            if group.count == 1 {
-                return SingleItem(ranking: group[0])
-            }
-            let coordinates = group.map { $0.place.coordinate }
-            return ClusterItem(
-                coordinate: MapClustering.centroid(of: coordinates) ?? coordinates[0],
-                rankings: group
-            )
         }
     }
 
     private func handleClusterTap(_ cluster: ClusterItem) {
         let coordinates = cluster.rankings.map { $0.place.coordinate }
-        switch MapClustering.tapAction(for: coordinates, visible: visibleRegion) {
+        switch MapClustering.tapAction(for: coordinates, visible: visibleRegion, grid: clusterGrid) {
         case .zoom(let region):
             withAnimation {
                 cameraPosition = .region(region)
@@ -411,12 +420,38 @@ struct ClusterItem: MapAnnotationItem {
         return "cluster-\(memberIDs)"
     }
 
+    /// Given most visited first, each group is gathered around its first
+    /// place, the one its pill leads with, and drawn on it. Of two groups the
+    /// later lies outside the cell of the earlier, so pills no larger than a
+    /// cell never cover each other; drawn in the middle of their places, two
+    /// could.
+    static func annotations(for rankings: [PlaceRanking], cell: ClusterCell) -> [any MapAnnotationItem] {
+        MapClustering.groups(of: rankings, cell: cell) { $0.place.coordinate }.map { group in
+            if group.count == 1 {
+                return SingleItem(ranking: group[0])
+            }
+            return ClusterItem(coordinate: group[0].place.coordinate, rankings: group)
+        }
+    }
+
+    /// A cluster keeps its identity when it moves to another of its places.
+    static func drawsTheSame(_ old: [any MapAnnotationItem], _ new: [any MapAnnotationItem]) -> Bool {
+        old.count == new.count && zip(old, new).allSatisfy { old, new in
+            old.id == new.id
+                && old.coordinate.latitude == new.coordinate.latitude
+                && old.coordinate.longitude == new.coordinate.longitude
+        }
+    }
+
     /// What a pill draws. Each figure walks every member's visits, so a
     /// render reads them once, here.
     struct Summary {
         let placeCount: Int
         let totalVisits: Int
         let leadingEmojis: String
+        /// What the pulse follows. Hundreds of places of a few visits each
+        /// make every total blazing, and every pill pulsed.
+        let hottestPlaceIntensity: FlameIntensity
 
         /// Follows the total because that is the number the pill shows. The
         /// total is never below its largest member, so a hot place keeps its
@@ -431,7 +466,8 @@ struct ClusterItem: MapAnnotationItem {
         return Summary(
             placeCount: rankings.count,
             totalVisits: counted.reduce(0) { $0 + $1.visits },
-            leadingEmojis: counted.prefix(2).map(\.ranking.place.emoji).joined()
+            leadingEmojis: counted.prefix(2).map(\.ranking.place.emoji).joined(),
+            hottestPlaceIntensity: FlameIntensity(visitCount: counted.first?.visits ?? 0)
         )
     }
 }
@@ -468,12 +504,13 @@ extension PlaceRanking {
 /// same at every zoom level.
 private struct HeatCapsuleStyle: ViewModifier {
     let intensity: FlameIntensity
+    var pulseIntensity: FlameIntensity?
     let isOnScreen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 
     private var pulses: Bool {
-        HeatMotion.pulses(intensity, reduceMotion: reduceMotion, isOnScreen: isOnScreen)
+        HeatMotion.pulses(pulseIntensity ?? intensity, reduceMotion: reduceMotion, isOnScreen: isOnScreen)
     }
 
     private var glowOpacity: Double {
@@ -522,7 +559,7 @@ private struct HeatCapsuleStyle: ViewModifier {
 extension View {
     /// Pins cover their neighbours long before the largest text sizes.
     func mapPinTextSize() -> some View {
-        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        dynamicTypeSize(...ClusterGrid.largestTextSize)
     }
 }
 
@@ -550,6 +587,7 @@ struct PlaceAnnotationView: View {
         .padding(.vertical, 8)
         .padding(.leading, 10)
         .padding(.trailing, ranking.totalVisits > 0 ? 14 : 10)
+        .fixedSize()
         .modifier(HeatCapsuleStyle(intensity: ranking.mapFlameIntensity, isOnScreen: pulsesWhenHot))
     }
 }
@@ -586,7 +624,14 @@ struct ClusterAnnotationView: View {
         .padding(.vertical, 8)
         .padding(.leading, 10)
         .padding(.trailing, summary.totalVisits > 0 ? 14 : 10)
-        .modifier(HeatCapsuleStyle(intensity: summary.intensity, isOnScreen: pulsesWhenHot))
+        // iOS 17 offers an annotation less than its width and cut the
+        // places and the number down to "…".
+        .fixedSize()
+        .modifier(HeatCapsuleStyle(
+            intensity: summary.intensity,
+            pulseIntensity: summary.hottestPlaceIntensity,
+            isOnScreen: pulsesWhenHot
+        ))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityText(for: summary))
         .accessibilityHint("Shows these places")
