@@ -98,7 +98,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     /// times a minute while moving for no benefit.
     private let staleVisitCheckInterval: TimeInterval = 60
     private var lastStaleVisitCheck: Date = .distantPast
-    private var lastRawSampleSweep: Date?
+    private var rawSampleSweep = RawSampleSweep()
 
     /// Distance (meters) from a place at which an open visit is force-closed
     /// even if the dwell-finalize path missed the departure. Wider than the
@@ -144,7 +144,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     func configure(modelContext: ModelContext) {
         self.modelContext = modelContext
         logger.info("ModelContext configured")
-        cleanupStaleRawSamples(context: modelContext)
+        sweepStaleRawSamples(context: modelContext)
     }
 
     func requestAuthorization() {
@@ -192,6 +192,11 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
 
     private func checkDwellStatus() {
         flushRawSamples()
+        // On every tick, not only when samples arrive: a phone left still
+        // records nothing, and its old samples would outlive their period.
+        if let modelContext {
+            sweepStaleRawSamples(context: modelContext)
+        }
 
         guard !dwellSamples.isEmpty,
               let start = dwellStartDate,
@@ -477,23 +482,22 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
             } catch {
                 logger.error("Failed to save raw sample batch: \(error.localizedDescription)")
             }
-            // The app can stay alive for weeks, so the launch-time sweep alone
-            // would let samples outlive their retention period.
-            if let self, RawSampleRetention.isSweepDue(lastSweep: self.lastRawSampleSweep, now: Date()) {
-                self.cleanupStaleRawSamples(context: ctx)
-            }
         }
     }
 
     // MARK: - Raw Sample Retention
 
-    private func cleanupStaleRawSamples(context: ModelContext) {
-        lastRawSampleSweep = Date()
+    /// The app can stay alive for weeks, so a sweep at launch alone would let
+    /// samples outlive their retention period.
+    private func sweepStaleRawSamples(context: ModelContext) {
         let days = settings.rawLocationRetentionDays
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
+            guard let self else { return }
             do {
-                let deleted = try RawSampleRetention.purge(in: context, olderThanDays: days)
-                if deleted > 0 {
+                let deleted = try self.rawSampleSweep.runIfDue(now: Date()) {
+                    try RawSampleRetention.purge(in: context, olderThanDays: days)
+                }
+                if let deleted, deleted > 0 {
                     logger.info("Deleted \(deleted) raw samples older than \(days) days")
                 }
             } catch {

@@ -43,19 +43,35 @@ enum LocationExporter {
         batchSize: Int = 5000,
         fetch: (FetchDescriptor<RawLocationSample>) throws -> [RawLocationSample]
     ) async throws -> Data {
-        var lines = [csvHeader]
-        var offset = 0
+        var csv = Data(csvHeader.utf8)
+        // Each batch starts at the last timestamp written, not at an offset:
+        // a retention sweep between two batches deletes the oldest rows, and
+        // an offset would then skip as many of the rows that follow.
+        var lastTimestamp: Date?
+        var writtenAtLastTimestamp = Set<UUID>()
         while true {
             var descriptor = FetchDescriptor<RawLocationSample>(sortBy: [SortDescriptor(\.timestamp)])
-            descriptor.fetchLimit = batchSize
-            descriptor.fetchOffset = offset
-            let batch = try fetch(descriptor)
-            guard !batch.isEmpty else { break }
-            lines.append(contentsOf: batch.map(csvRow(for:)))
-            offset += batch.count
-            if batch.count < batchSize { break }
+            if let lastTimestamp {
+                descriptor.predicate = #Predicate { $0.timestamp >= lastTimestamp }
+            }
+            let limit = batchSize + writtenAtLastTimestamp.count
+            descriptor.fetchLimit = limit
+            let fetched = try fetch(descriptor)
+            let batch = fetched.filter { !writtenAtLastTimestamp.contains($0.id) }
+            for sample in batch {
+                csv.append(0x0A)
+                csv.append(contentsOf: csvRow(for: sample).utf8)
+            }
+            if let newest = batch.last?.timestamp {
+                if newest != lastTimestamp {
+                    writtenAtLastTimestamp.removeAll()
+                }
+                writtenAtLastTimestamp.formUnion(batch.filter { $0.timestamp == newest }.map(\.id))
+                lastTimestamp = newest
+            }
+            if fetched.count < limit { break }
             await Task.yield()
         }
-        return Data(lines.joined(separator: "\n").utf8)
+        return csv
     }
 }

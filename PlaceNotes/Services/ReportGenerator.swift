@@ -29,15 +29,16 @@ struct MonthlyReport: Identifiable {
     var isEmpty: Bool { totalVisits == 0 }
 
     /// Changes whenever the visits a report is built from change: one more
-    /// or one fewer, or a stay that got longer.
+    /// or one fewer, a stay that got longer, or a visit moved to another
+    /// place, which leaves both totals as they were.
     static func dataKey(for places: [Place]) -> [Int] {
-        var visits = 0
         var minutes = 0
+        var visitsPerPlace: [Int] = []
         for place in places {
-            visits += place.visits.count
+            visitsPerPlace.append(place.visits.count)
             minutes += place.visits.reduce(0) { $0 + $1.durationMinutes }
         }
-        return [visits, minutes]
+        return [minutes] + visitsPerPlace
     }
 }
 
@@ -51,9 +52,12 @@ final class ReportGenerator {
         until endDate: Date? = nil,
         minStayMinutes: Int
     ) -> [PlaceRanking] {
-        let range = startDate..<(endDate ?? .distantFuture)
         return places.compactMap { place in
-            let recentVisits = place.visits.filter { range.contains($0.arrivalDate) }
+            // Compared one bound at a time: a `Range` traps when the end is
+            // before the start.
+            let recentVisits = place.visits.filter { visit in
+                visit.arrivalDate >= startDate && endDate.map { visit.arrivalDate < $0 } ?? true
+            }
             let qualified = recentVisits.filter { $0.durationMinutes >= minStayMinutes }
             guard !qualified.isEmpty else { return nil }
             let totalMin = qualified.reduce(0) { $0 + $1.durationMinutes }

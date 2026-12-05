@@ -29,4 +29,16 @@ final class SettingsInputTests: XCTestCase {
         XCTAssertNil(SettingsInput.clampedValue("abc", in: 1...365))
         XCTAssertNil(SettingsInput.clampedValue("12 days", in: 1...365))
     }
+
+    func testNumeralsThatAreNotDecimalDigitsAreNotNumbers() {
+        for text in ["三十", "二百", "12²", "①", "Ⅻ", "万"] {
+            XCTAssertNil(SettingsInput.clampedValue(text, in: 1...365), text)
+        }
+    }
+
+    func testANumberTooLargeToHoldIsStillReadToItsEnd() {
+        XCTAssertNil(SettingsInput.clampedValue("99999999999999999999abc", in: 1...365))
+        XCTAssertNil(SettingsInput.clampedValue("99999999999999999999 days", in: 1...365))
+        XCTAssertEqual(SettingsInput.clampedValue("-99999999999999999999", in: 1...365), 1)
+    }
 }

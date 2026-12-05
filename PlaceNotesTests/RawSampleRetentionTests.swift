@@ -68,4 +68,31 @@ final class RawSampleRetentionTests: XCTestCase {
         // A clock set back must not hold the sweep off for good.
         XCTAssertTrue(RawSampleRetention.isSweepDue(lastSweep: now.addingTimeInterval(3 * 86_400), now: now))
     }
+
+    private struct PurgeFailure: Error {}
+
+    func testStaleCountSaysHowManyAPeriodWouldDeleteAndDeletesNone() throws {
+        let context = try makeContext()
+        try insertSamples(daysAgo: [0.5, 3, 10, 40], into: context)
+
+        XCTAssertEqual(try RawSampleRetention.staleCount(in: context, olderThanDays: 30, now: now), 1)
+        XCTAssertEqual(try RawSampleRetention.staleCount(in: context, olderThanDays: 1, now: now), 3)
+        XCTAssertEqual(try RawSampleRetention.staleCount(in: context, olderThanDays: 365, now: now), 0)
+        XCTAssertEqual(try remaining(in: context).count, 4)
+    }
+
+    func testASweepThatFailsIsTriedAgainAtTheNextChance() throws {
+        var sweep = RawSampleSweep()
+        XCTAssertThrowsError(try sweep.runIfDue(now: now) { throw PurgeFailure() })
+
+        XCTAssertEqual(try sweep.runIfDue(now: now.addingTimeInterval(30)) { 3 }, 3)
+    }
+
+    func testASweepThatWorkedWaitsADayForTheNext() throws {
+        var sweep = RawSampleSweep()
+        XCTAssertEqual(try sweep.runIfDue(now: now) { 0 }, 0)
+
+        XCTAssertNil(try sweep.runIfDue(now: now.addingTimeInterval(3600)) { 5 })
+        XCTAssertEqual(try sweep.runIfDue(now: now.addingTimeInterval(86_400)) { 2 }, 2)
+    }
 }

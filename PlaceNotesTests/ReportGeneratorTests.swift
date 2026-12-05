@@ -225,6 +225,29 @@ final class ReportGeneratorTests: XCTestCase {
         XCTAssertNotEqual(MonthlyReport.dataKey(for: [cafe]), longer)
     }
 
+    func testTheDataKeyChangesWhenAVisitMovesToAnotherPlace() {
+        let cafe = makePlace("Cafe", visitAt: date(2026, 11, 10), minutes: 30)
+        let office = makePlace("Office", visitAt: date(2026, 11, 11), minutes: 30)
+        let before = MonthlyReport.dataKey(for: [cafe, office])
+
+        office.visits.append(cafe.visits.removeLast())
+
+        XCTAssertNotEqual(MonthlyReport.dataKey(for: [cafe, office]), before)
+    }
+
+    func testFrequentPlacesWithAnEndBeforeTheStartAreEmpty() {
+        let cafe = makePlace("Cafe", visitAt: date(2026, 11, 10), minutes: 30)
+
+        let rankings = ReportGenerator.frequentPlaces(
+            from: [cafe],
+            since: date(2026, 12, 1),
+            until: date(2026, 11, 1),
+            minStayMinutes: 1
+        )
+
+        XCTAssertTrue(rankings.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func makePlaceWithVisits(name: String, durations: [Int]) -> Place {

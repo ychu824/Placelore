@@ -41,6 +41,9 @@ struct SettingsView: View {
     @State private var retentionInputText = ""
     @State private var exportData: Data = Data()
     @State private var showExporter = false
+    @State private var pendingRetention: RetentionChange?
+    @State private var showRetentionConfirmation = false
+    @State private var isExporting = false
     @State private var showExportFailure = false
     @State private var journalPhotoCount: Int = 0
     @State private var showSaveAllPhotosConfirmation = false
@@ -190,7 +193,7 @@ struct SettingsView: View {
                 Button("Export CSV") {
                     exportRawSamples()
                 }
-                .disabled(rawSampleCount == 0)
+                .disabled(rawSampleCount == 0 || isExporting)
             } header: {
                 Text("Raw Location Data")
             } footer: {
@@ -301,6 +304,7 @@ struct SettingsView: View {
             Button("Apply") {
                 applyMinStay()
             }
+            .disabled(SettingsInput.clampedValue(minStayInputText, in: 1...1440) == nil)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Enter the minimum number of minutes a visit must last to be recorded (1–1440).\n\nCurrently set to \(settings.minStayMinutes) min.")
@@ -312,9 +316,18 @@ struct SettingsView: View {
             Button("Apply") {
                 applyRetentionDays()
             }
+            .disabled(SettingsInput.clampedValue(retentionInputText, in: 1...365) == nil)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Raw GPS samples older than this many days will be deleted automatically (1–365).\n\nCurrently set to \(settings.rawLocationRetentionDays) days.")
+        }
+        .alert("Delete Older Samples?", isPresented: $showRetentionConfirmation, presenting: pendingRetention) { change in
+            Button("Delete", role: .destructive) {
+                confirmRetention(change)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { change in
+            Text("\(change.staleCount) samples older than \(change.days) days will be deleted now. This cannot be undone.")
         }
         .fileExporter(
             isPresented: $showExporter,
@@ -322,7 +335,7 @@ struct SettingsView: View {
             contentType: .commaSeparatedText,
             defaultFilename: "location_samples_\(formattedDate())"
         ) { result in
-            if case .failure(let error) = result {
+            if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
                 logger.error("Saving the raw sample export failed: \(error.localizedDescription)")
             }
         }
@@ -388,7 +401,9 @@ struct SettingsView: View {
     }
 
     private func exportRawSamples() {
+        isExporting = true
         Task {
+            defer { isExporting = false }
             do {
                 exportData = try await LocationExporter.exportCSV(from: modelContext)
                 showExporter = true
@@ -399,12 +414,34 @@ struct SettingsView: View {
         }
     }
 
+    private struct RetentionChange {
+        let days: Int
+        let staleCount: Int
+    }
+
     private func applyRetentionDays() {
-        guard let value = SettingsInput.clampedValue(retentionInputText, in: 1...365) else { return }
-        settings.rawLocationRetentionDays = value
-        // A shorter period applies now, not at the next launch.
+        guard let days = SettingsInput.clampedValue(retentionInputText, in: 1...365) else { return }
+        let staleCount: Int
         do {
-            try RawSampleRetention.purge(in: modelContext, olderThanDays: value)
+            staleCount = try RawSampleRetention.staleCount(in: modelContext, olderThanDays: days)
+        } catch {
+            logger.error("Counting stale raw samples failed: \(error.localizedDescription)")
+            staleCount = 0
+        }
+        guard staleCount > 0 else {
+            settings.rawLocationRetentionDays = days
+            return
+        }
+        // A shorter period deletes samples for good, and one wrong digit is
+        // enough to shorten it to a day: nothing goes without a yes.
+        pendingRetention = RetentionChange(days: days, staleCount: staleCount)
+        showRetentionConfirmation = true
+    }
+
+    private func confirmRetention(_ change: RetentionChange) {
+        settings.rawLocationRetentionDays = change.days
+        do {
+            try RawSampleRetention.purge(in: modelContext, olderThanDays: change.days)
         } catch {
             logger.error("Failed to delete stale raw samples: \(error.localizedDescription)")
         }
@@ -438,9 +475,14 @@ struct SettingsView: View {
         }
         // Raw GPS samples are the most privacy-sensitive data in the store;
         // "Delete All Data" must not leave the movement trace behind.
-        try? modelContext.delete(model: RawLocationSample.self)
-        try? modelContext.save()
-        PhotoStorage.deleteAll()
+        do {
+            try modelContext.delete(model: RawLocationSample.self)
+            try modelContext.save()
+            PhotoStorage.deleteAll()
+        } catch {
+            // The photos stay: entries that were not deleted still point at them.
+            logger.error("Deleting all data failed: \(error.localizedDescription)")
+        }
         refreshCounts()
     }
 

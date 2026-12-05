@@ -7,6 +7,7 @@ struct InsightsView: View {
     @EnvironmentObject private var settings: AppSettings
     @StateObject private var viewModel = ReportViewModel()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isOnScreen) private var isOnScreen
 
     private static let topPlaceLimit = 5
 
@@ -52,13 +53,17 @@ struct InsightsView: View {
         }
         // The report is for the current month, and the month can change
         // while the app is in the background or while this screen is open.
+        // Behind another tab there is nobody to show it to, and returning
+        // builds it again.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            if phase == .active, isOnScreen {
                 viewModel.generateReport(places: places)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
-            viewModel.generateReport(places: places)
+            if isOnScreen {
+                viewModel.generateReport(places: places)
+            }
         }
     }
 }

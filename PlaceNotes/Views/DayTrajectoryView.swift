@@ -140,8 +140,11 @@ struct DayTrajectoryView: View {
         .onReturnToScreen {
             refreshAfterReturn()
         }
+        // Reads the samples again instead of the ones held since the screen
+        // opened: the retention sweep may have deleted some since, and a
+        // deleted model must not be read.
         .onChange(of: showAllSamples) { _, _ in
-            rebuildTrajectory()
+            reloadData()
         }
     }
 
