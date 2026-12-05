@@ -27,18 +27,33 @@ struct MonthlyReport: Identifiable {
     let placesVisited: Int
 
     var isEmpty: Bool { totalVisits == 0 }
+
+    /// Changes whenever the visits a report is built from change: one more
+    /// or one fewer, or a stay that got longer.
+    static func dataKey(for places: [Place]) -> [Int] {
+        var visits = 0
+        var minutes = 0
+        for place in places {
+            visits += place.visits.count
+            minutes += place.visits.reduce(0) { $0 + $1.durationMinutes }
+        }
+        return [visits, minutes]
+    }
 }
 
 final class ReportGenerator {
 
     /// Returns places ranked by qualified stay count, then total minutes.
+    /// `endDate` is exclusive; without one the range runs to the latest visit.
     static func frequentPlaces(
         from places: [Place],
         since startDate: Date,
+        until endDate: Date? = nil,
         minStayMinutes: Int
     ) -> [PlaceRanking] {
-        places.compactMap { place in
-            let recentVisits = place.visits.filter { $0.arrivalDate >= startDate }
+        let range = startDate..<(endDate ?? .distantFuture)
+        return places.compactMap { place in
+            let recentVisits = place.visits.filter { range.contains($0.arrivalDate) }
             let qualified = recentVisits.filter { $0.durationMinutes >= minStayMinutes }
             guard !qualified.isEmpty else { return nil }
             let totalMin = qualified.reduce(0) { $0 + $1.durationMinutes }
@@ -67,10 +82,20 @@ final class ReportGenerator {
             )
         }
 
-        let allVisitsThisMonth = places.flatMap { $0.visits }
-            .filter { $0.arrivalDate >= startOfMonth }
+        // Bounded at both ends: a report for an earlier month must not pick
+        // up what came after it.
+        let startOfNextMonth = calendar.date(byAdding: .month, value: 1, to: startOfMonth) ?? .distantFuture
+        let month = startOfMonth..<startOfNextMonth
 
-        let topPlaces = frequentPlaces(from: places, since: startOfMonth, minStayMinutes: minStayMinutes)
+        let allVisitsThisMonth = places.flatMap { $0.visits }
+            .filter { month.contains($0.arrivalDate) }
+
+        let topPlaces = frequentPlaces(
+            from: places,
+            since: startOfMonth,
+            until: startOfNextMonth,
+            minStayMinutes: minStayMinutes
+        )
 
         let totalMinutes = allVisitsThisMonth.reduce(0) { $0 + $1.durationMinutes }
 
@@ -89,7 +114,7 @@ final class ReportGenerator {
             visitsByTimeOfDay: timeOfDayCounts,
             totalVisits: allVisitsThisMonth.count,
             placesVisited: places.filter { place in
-                place.visits.contains { $0.arrivalDate >= startOfMonth }
+                place.visits.contains { month.contains($0.arrivalDate) }
             }.count
         )
     }

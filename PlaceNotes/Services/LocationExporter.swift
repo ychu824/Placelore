@@ -31,16 +31,25 @@ enum LocationExporter {
 
     /// Fetches samples in batches so a month of high-frequency fixes is never
     /// materialized in one array, yielding between batches to keep the main
-    /// actor responsive while the export builds.
+    /// actor responsive while the export builds. A batch that cannot be read
+    /// fails the export: a file cut short would pass for a complete one.
     @MainActor
-    static func exportCSV(from context: ModelContext, batchSize: Int = 5000) async -> Data {
+    static func exportCSV(from context: ModelContext, batchSize: Int = 5000) async throws -> Data {
+        try await exportCSV(batchSize: batchSize) { try context.fetch($0) }
+    }
+
+    @MainActor
+    static func exportCSV(
+        batchSize: Int = 5000,
+        fetch: (FetchDescriptor<RawLocationSample>) throws -> [RawLocationSample]
+    ) async throws -> Data {
         var lines = [csvHeader]
         var offset = 0
         while true {
             var descriptor = FetchDescriptor<RawLocationSample>(sortBy: [SortDescriptor(\.timestamp)])
             descriptor.fetchLimit = batchSize
             descriptor.fetchOffset = offset
-            let batch = (try? context.fetch(descriptor)) ?? []
+            let batch = try fetch(descriptor)
             guard !batch.isEmpty else { break }
             lines.append(contentsOf: batch.map(csvRow(for:)))
             offset += batch.count

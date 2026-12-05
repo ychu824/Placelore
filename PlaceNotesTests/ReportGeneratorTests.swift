@@ -189,6 +189,42 @@ final class ReportGeneratorTests: XCTestCase {
         XCTAssertFalse(novemberReport([old, recent]).isEmpty)
     }
 
+    func testAMonthStopsWhereTheNextOneStarts() {
+        let cafe = makePlace("Cafe", visitAt: date(2026, 11, 10), minutes: 30)
+        let later = Visit(arrivalDate: date(2026, 12, 2), departureDate: date(2026, 12, 2).addingTimeInterval(45 * 60), place: cafe)
+        cafe.visits.append(later)
+        let decemberOnly = makePlace("Market", visitAt: date(2026, 12, 4), minutes: 60)
+
+        let report = novemberReport([cafe, decemberOnly])
+
+        XCTAssertEqual(report.totalVisits, 1)
+        XCTAssertEqual(report.totalTrackedMinutes, 30)
+        XCTAssertEqual(report.placesVisited, 1)
+        XCTAssertEqual(report.topPlaces.map(\.place.name), ["Cafe"])
+        XCTAssertEqual(report.topPlaces.first?.qualifiedStays, 1)
+        XCTAssertEqual(report.topPlaces.first?.totalMinutes, 30)
+    }
+
+    func testFrequentPlacesWithoutAnEndStillCountEverythingSinceTheStart() {
+        let cafe = makePlace("Cafe", visitAt: date(2026, 11, 10), minutes: 30)
+        cafe.visits.append(Visit(arrivalDate: date(2026, 12, 2), departureDate: date(2026, 12, 2).addingTimeInterval(45 * 60), place: cafe))
+        let rankings = ReportGenerator.frequentPlaces(from: [cafe], since: date(2026, 11, 1), minStayMinutes: 10)
+        XCTAssertEqual(rankings.first?.qualifiedStays, 2)
+    }
+
+    func testTheDataKeyChangesWhenAVisitGetsLongerOrIsAdded() {
+        let cafe = makePlace("Cafe", visitAt: date(2026, 11, 10), minutes: 30)
+        let before = MonthlyReport.dataKey(for: [cafe])
+        XCTAssertEqual(before, MonthlyReport.dataKey(for: [cafe]))
+
+        cafe.visits[0].departureDate = cafe.visits[0].arrivalDate.addingTimeInterval(50 * 60)
+        let longer = MonthlyReport.dataKey(for: [cafe])
+        XCTAssertNotEqual(longer, before)
+
+        cafe.visits.append(Visit(arrivalDate: date(2026, 11, 12), departureDate: date(2026, 11, 12), place: cafe))
+        XCTAssertNotEqual(MonthlyReport.dataKey(for: [cafe]), longer)
+    }
+
     // MARK: - Helpers
 
     private func makePlaceWithVisits(name: String, durations: [Int]) -> Place {

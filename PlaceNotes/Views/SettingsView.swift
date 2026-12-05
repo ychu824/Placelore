@@ -1,6 +1,9 @@
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
+import os
+
+private let logger = Logger(subsystem: "dev.placelore.app", category: "SettingsView")
 
 struct CSVFile: FileDocument {
     static var readableContentTypes: [UTType] { [.commaSeparatedText] }
@@ -38,6 +41,7 @@ struct SettingsView: View {
     @State private var retentionInputText = ""
     @State private var exportData: Data = Data()
     @State private var showExporter = false
+    @State private var showExportFailure = false
     @State private var journalPhotoCount: Int = 0
     @State private var showSaveAllPhotosConfirmation = false
     @StateObject private var photoSaveViewModel = PhotoLibrarySaveViewModel()
@@ -317,7 +321,16 @@ struct SettingsView: View {
             document: CSVFile(data: exportData),
             contentType: .commaSeparatedText,
             defaultFilename: "location_samples_\(formattedDate())"
-        ) { _ in }
+        ) { result in
+            if case .failure(let error) = result {
+                logger.error("Saving the raw sample export failed: \(error.localizedDescription)")
+            }
+        }
+        .alert("Export Failed", isPresented: $showExportFailure) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The location samples could not be read, so nothing was exported.")
+        }
         #if DEBUG
         .fileExporter(
             isPresented: $showFeedbackExporter,
@@ -376,14 +389,26 @@ struct SettingsView: View {
 
     private func exportRawSamples() {
         Task {
-            exportData = await LocationExporter.exportCSV(from: modelContext)
-            showExporter = true
+            do {
+                exportData = try await LocationExporter.exportCSV(from: modelContext)
+                showExporter = true
+            } catch {
+                logger.error("Raw sample export failed: \(error.localizedDescription)")
+                showExportFailure = true
+            }
         }
     }
 
     private func applyRetentionDays() {
-        guard let value = Int(retentionInputText), value >= 1, value <= 365 else { return }
+        guard let value = SettingsInput.clampedValue(retentionInputText, in: 1...365) else { return }
         settings.rawLocationRetentionDays = value
+        // A shorter period applies now, not at the next launch.
+        do {
+            try RawSampleRetention.purge(in: modelContext, olderThanDays: value)
+        } catch {
+            logger.error("Failed to delete stale raw samples: \(error.localizedDescription)")
+        }
+        refreshRawSampleCount()
     }
 
     private func formattedDate() -> String {
@@ -393,10 +418,7 @@ struct SettingsView: View {
     }
 
     private func applyMinStay() {
-        guard let value = Int(minStayInputText),
-              value >= 1, value <= 1440 else {
-            return
-        }
+        guard let value = SettingsInput.clampedValue(minStayInputText, in: 1...1440) else { return }
         settings.minStayMinutes = value
     }
 

@@ -6,11 +6,12 @@ struct InsightsView: View {
     @Query private var places: [Place]
     @EnvironmentObject private var settings: AppSettings
     @StateObject private var viewModel = ReportViewModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let topPlaceLimit = 5
 
     private var refreshKey: [Int] {
-        [places.reduce(0) { $0 + $1.visits.count }, settings.minStayMinutes]
+        MonthlyReport.dataKey(for: places) + [settings.minStayMinutes]
     }
 
     var body: some View {
@@ -20,7 +21,11 @@ struct InsightsView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         ReportHeaderView(report: report)
                         TimeOfDayChartView(report: report)
-                        TopPlacesSection(topPlaces: Array(report.topPlaces.prefix(Self.topPlaceLimit)))
+                        // A month of stays all shorter than the minimum has
+                        // visits to count but no place to rank.
+                        if !report.topPlaces.isEmpty {
+                            TopPlacesSection(topPlaces: Array(report.topPlaces.prefix(Self.topPlaceLimit)))
+                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 20)
@@ -43,6 +48,16 @@ struct InsightsView: View {
             viewModel.generateReport(places: places)
         }
         .onChange(of: refreshKey) { _, _ in
+            viewModel.generateReport(places: places)
+        }
+        // The report is for the current month, and the month can change
+        // while the app is in the background or while this screen is open.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                viewModel.generateReport(places: places)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
             viewModel.generateReport(places: places)
         }
     }

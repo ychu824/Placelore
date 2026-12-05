@@ -98,6 +98,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     /// times a minute while moving for no benefit.
     private let staleVisitCheckInterval: TimeInterval = 60
     private var lastStaleVisitCheck: Date = .distantPast
+    private var lastRawSampleSweep: Date?
 
     /// Distance (meters) from a place at which an open visit is force-closed
     /// even if the dwell-finalize path missed the departure. Wider than the
@@ -476,29 +477,25 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
             } catch {
                 logger.error("Failed to save raw sample batch: \(error.localizedDescription)")
             }
+            // The app can stay alive for weeks, so the launch-time sweep alone
+            // would let samples outlive their retention period.
+            if let self, RawSampleRetention.isSweepDue(lastSweep: self.lastRawSampleSweep, now: Date()) {
+                self.cleanupStaleRawSamples(context: ctx)
+            }
         }
     }
 
     // MARK: - Raw Sample Retention
 
     private func cleanupStaleRawSamples(context: ModelContext) {
-        let cutoff = Calendar.current.date(
-            byAdding: .day,
-            value: -settings.rawLocationRetentionDays,
-            to: Date()
-        ) ?? Date()
-
+        lastRawSampleSweep = Date()
+        let days = settings.rawLocationRetentionDays
         Task { @MainActor in
-            let predicate = #Predicate<RawLocationSample> { $0.timestamp < cutoff }
-            let staleCount = (try? context.fetchCount(FetchDescriptor(predicate: predicate))) ?? 0
-            guard staleCount > 0 else { return }
             do {
-                // Batch delete — materializing potentially hundreds of
-                // thousands of stale rows just to delete them one by one
-                // would stall the main actor at launch.
-                try context.delete(model: RawLocationSample.self, where: predicate)
-                try context.save()
-                logger.info("Deleted \(staleCount) raw samples older than \(self.settings.rawLocationRetentionDays) days")
+                let deleted = try RawSampleRetention.purge(in: context, olderThanDays: days)
+                if deleted > 0 {
+                    logger.info("Deleted \(deleted) raw samples older than \(days) days")
+                }
             } catch {
                 logger.error("Failed to delete stale raw samples: \(error.localizedDescription)")
             }

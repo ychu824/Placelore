@@ -3405,6 +3405,26 @@
           }
         }
       }
+    },
+    "Export Failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出失败"
+          }
+        }
+      }
+    },
+    "The location samples could not be read, so nothing was exported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取位置样本，未导出任何内容。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
