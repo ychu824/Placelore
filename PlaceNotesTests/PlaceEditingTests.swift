@@ -44,6 +44,25 @@ final class PlaceEditingTests: XCTestCase {
         XCTAssertEqual(place.displayName, "Morning spot")
     }
 
+    func testSavingTheNameAsItIsSetsNoNickname() {
+        let place = Place(name: "Blue Bottle Coffee", latitude: 37.77, longitude: -122.42)
+        container.mainContext.insert(place)
+
+        PlaceEditing.rename(place, to: "Blue Bottle Coffee ", in: container.mainContext)
+
+        XCTAssertNil(place.nickname)
+    }
+
+    func testRenamingBackToTheOriginalNameDropsTheNickname() {
+        let place = Place(name: "Blue Bottle Coffee", latitude: 37.77, longitude: -122.42, nickname: "Morning spot")
+        container.mainContext.insert(place)
+
+        PlaceEditing.rename(place, to: "Blue Bottle Coffee", in: container.mainContext)
+
+        XCTAssertNil(place.nickname)
+        XCTAssertEqual(place.displayName, "Blue Bottle Coffee")
+    }
+
     func testRenamingToNothingKeepsTheNickname() {
         let place = Place(name: "Blue Bottle Coffee", latitude: 37.77, longitude: -122.42, nickname: "Morning spot")
         container.mainContext.insert(place)

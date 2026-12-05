@@ -93,6 +93,22 @@ final class MapPlacesTests: XCTestCase {
         XCTAssertEqual(names(rankings), ["First"])
     }
 
+    func testAVisitThirtyDaysAgoIsStillRecent() {
+        let edge = makePlace("Edge", visitedDaysAgo: 30)
+
+        XCTAssertEqual(names(MapPlaces.rankings(places: [edge], monthly: [], now: now)), ["Edge"])
+    }
+
+    func testAFilterDoesNotBringBackAPlaceTheMapLeftOut() {
+        let old = makePlace("Old park", visitedDaysAgo: 90, category: "Park")
+        let recent = makePlace("Discovery Park", visitedDaysAgo: 3, category: "Park")
+
+        XCTAssertEqual(
+            names(MapPlaces.rankings(places: [old, recent], monthly: [], filters: PlaceFilters(category: "Park"), now: now)),
+            ["Discovery Park"]
+        )
+    }
+
     func testFiltersNarrowTheMap() {
         let cafe = makePlace("Blue Bottle", visitedDaysAgo: 1, category: "Cafe", city: "San Francisco")
         let park = makePlace("Discovery Park", visitedDaysAgo: 1, category: "Park", city: "Seattle")

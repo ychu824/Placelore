@@ -1,22 +1,77 @@
 import SwiftUI
 import SwiftData
 
-struct PlacesList: View {
+/// What the person typed and chose, which decides the rows on show but not
+/// the figures of any place.
+struct PlacesListQuery: Equatable {
+    var searchText = ""
+    var sort = PlaceSort.hottest
+    var filters = PlaceFilters()
+}
+
+private struct PlacesListQueryKey: EnvironmentKey {
+    static let defaultValue = PlacesListQuery()
+}
+
+private struct ClearPlaceFiltersKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var placesListQuery: PlacesListQuery {
+        get { self[PlacesListQueryKey.self] }
+        set { self[PlacesListQueryKey.self] = newValue }
+    }
+
+    var clearPlaceFilters: () -> Void {
+        get { self[ClearPlaceFiltersKey.self] }
+        set { self[ClearPlaceFiltersKey.self] = newValue }
+    }
+}
+
+/// Reads every stay of every place for the figures, which takes a moment
+/// on a long history (a fifth of a second for 3,000 stays on iOS 17). It
+/// therefore takes nothing from the screen above it, not even a binding,
+/// which counts as changed whenever the state it comes from does: the
+/// search text, the sort and the filters reach the rows through the
+/// environment, and a keystroke does not pay for the figures.
+struct PlacesList: View, Equatable {
     @Query private var places: [Place]
+    @Query(filter: #Predicate<Visit> { $0.departureDate == nil }) private var openVisits: [Visit]
     @EnvironmentObject private var settings: AppSettings
 
-    let searchText: String
-    let sort: PlaceSort
-    @Binding var filters: PlaceFilters
+    /// A stay still open grows long enough to be listed by the clock alone,
+    /// which draws nothing again. A return to the screen does.
+    @State private var returns = 0
+
+    nonisolated static func == (lhs: PlacesList, rhs: PlacesList) -> Bool {
+        true
+    }
+
+    var body: some View {
+        let _ = returns
+        PlacesListRows(
+            listed: PlaceCatalog.items(from: places, minStayMinutes: settings.minStayMinutes, now: Date())
+        )
+        .onReturnToScreen {
+            if !openVisits.isEmpty {
+                returns += 1
+            }
+        }
+    }
+}
+
+private struct PlacesListRows: View {
+    @Environment(\.placesListQuery) private var query
+
+    let listed: [PlaceListItem]
 
     @State private var editRequest: PlaceEditRequest?
 
+    private var searchText: String { query.searchText }
+
     var body: some View {
-        let listed = PlaceCatalog.items(from: places, minStayMinutes: settings.minStayMinutes)
-        let shown = PlaceCatalog.sorted(
-            listed.filter { filters.matches($0.place) && PlaceCatalog.matches($0.place, query: searchText) },
-            by: sort
-        )
+        let shown = PlaceCatalog.shown(listed, query: searchText, filters: query.filters, sort: query.sort)
 
         Group {
             if listed.isEmpty {
@@ -26,7 +81,7 @@ struct PlacesList: View {
                     description: Text("Places you stay at or take a photo at are listed here.")
                 )
             } else if shown.isEmpty {
-                PlacesListNoMatch(searchText: searchText, filters: $filters)
+                PlacesListNoMatch(searchText: searchText, hasFilters: query.filters.isActive)
             } else {
                 List(shown) { item in
                     NavigationLink {
@@ -70,25 +125,30 @@ struct PlacesList: View {
 }
 
 private struct PlacesListNoMatch: View {
+    @Environment(\.clearPlaceFilters) private var clearFilters
+
     let searchText: String
-    @Binding var filters: PlaceFilters
+    let hasFilters: Bool
 
     private var isSearching: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
-        if isSearching && !filters.isActive {
+        if isSearching && !hasFilters {
             ContentUnavailableView.search(text: searchText)
         } else {
             ContentUnavailableView {
                 Label("No Matching Places", systemImage: "line.3.horizontal.decrease.circle")
             } description: {
-                Text("No place matches the filters that are on.")
-            } actions: {
-                Button("Clear filters") {
-                    filters = PlaceFilters()
+                // With both on, clearing the filters alone may not be enough.
+                if isSearching {
+                    Text("No place matches “\(searchText)” with the filters that are on.")
+                } else {
+                    Text("No place matches the filters that are on.")
                 }
+            } actions: {
+                Button("Clear filters", action: clearFilters)
             }
         }
     }
@@ -108,6 +168,7 @@ private struct PlaceListRow: View {
                     Text(item.place.name)
                         .font(.caption2)
                         .foregroundStyle(.theme(.textSecondary))
+                        .accessibilityLabel(Text("Original name: \(item.place.name)"))
                 }
 
                 PlaceSubtitle(category: item.place.category, location: item.place.cityAndState)

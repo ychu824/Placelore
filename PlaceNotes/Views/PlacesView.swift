@@ -18,7 +18,13 @@ struct PlacesView: View {
                     .keptAlive(shown: shell.mode == .map)
                     .zIndex(shell.mode == .map ? 1 : 0)
             }
-            PlacesList(searchText: shell.searchText, sort: shell.sort, filters: $shell.filters)
+            PlacesList()
+                .equatable()
+                .environment(
+                    \.placesListQuery,
+                    PlacesListQuery(searchText: shell.searchText, sort: shell.sort, filters: shell.filters)
+                )
+                .environment(\.clearPlaceFilters) { shell.filters = PlaceFilters() }
                 .keptAlive(shown: shell.mode == .list)
                 .zIndex(shell.mode == .list ? 1 : 0)
         }

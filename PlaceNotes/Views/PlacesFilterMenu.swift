@@ -15,10 +15,14 @@ struct PlacesFilterMenu: View {
 
         Menu {
             if showsSort {
-                Picker("Sort", selection: $sort) {
-                    ForEach(PlaceSort.allCases, id: \.self) { sort in
-                        Text(sort.title).tag(sort)
+                Section("Sort") {
+                    Picker("Sort", selection: $sort) {
+                        ForEach(PlaceSort.allCases, id: \.self) { sort in
+                            Text(sort.title).tag(sort)
+                        }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
             }
 
@@ -43,7 +47,8 @@ struct PlacesFilterMenu: View {
             Image(systemName: filters.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
         .accessibilityLabel(showsSort ? Text("Sort and filter") : Text("Filters"))
-        .accessibilityValue(filters.isActive ? Text("On") : Text("Off"))
+        // "On" and "Off" would read as a switch, which a menu is not.
+        .accessibilityValue(filters.isActive ? Text("Filters on") : Text(verbatim: ""))
     }
 }
 
@@ -55,9 +60,7 @@ private struct PlacesFilterChoice: View {
     var display: (String) -> String = { $0 }
 
     var body: some View {
-        // A choice whose place has since been renamed or deleted is no
-        // longer among the options, and must stay listed to be turned off.
-        let listed = selection.map { options.contains($0) ? options : options + [$0] } ?? options
+        let listed = PlaceFilters.listed(options, selected: selection)
 
         Picker(selection: $selection) {
             Text("All").tag(String?.none)

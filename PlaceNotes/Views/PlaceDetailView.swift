@@ -1,8 +1,13 @@
 import SwiftUI
+import SwiftData
 
 struct PlaceDetailView: View {
     @Environment(\.modelContext) private var modelContext
     let place: Place
+
+    /// Read for its updates alone. On iOS 17 a deleted model tells no one
+    /// that it is gone, and this screen would go on showing the place.
+    @Query private var stored: [Place]
 
     @State private var showNewEntry = false
     @State private var entryToEdit: JournalEntry?
@@ -17,7 +22,26 @@ struct PlaceDetailView: View {
         place.journalEntries.flatMap { $0.photoAssetIdentifiers }
     }
 
+    init(place: Place) {
+        self.place = place
+        let id = place.persistentModelID
+        _stored = Query(filter: #Predicate<Place> { $0.persistentModelID == id })
+    }
+
     var body: some View {
+        let _ = stored.count
+        // The place can be deleted while this screen is pushed in a tab
+        // that is kept alive behind another one.
+        if place.isLive {
+            livePlace
+        } else {
+            ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.theme(.background))
+        }
+    }
+
+    private var livePlace: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 placeHeader

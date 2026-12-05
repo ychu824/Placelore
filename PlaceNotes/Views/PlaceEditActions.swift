@@ -16,6 +16,7 @@ struct PlaceEditRequest: Identifiable {
     let place: Place
     let displayName: String
     let originalName: String
+    let hasNickname: Bool
     let visitCount: Int
 
     init(_ kind: Kind, _ place: Place) {
@@ -23,6 +24,7 @@ struct PlaceEditRequest: Identifiable {
         self.place = place
         displayName = place.displayName
         originalName = place.name
+        hasNickname = place.nickname != nil
         visitCount = place.visits.count
     }
 }
@@ -70,8 +72,10 @@ private struct PlaceEditDialogs: ViewModifier {
                 Button("Save") {
                     PlaceEditing.rename(request.place, to: typedName ?? request.displayName, in: modelContext)
                 }
-                Button("Reset to Original", role: .destructive) {
-                    PlaceEditing.resetName(of: request.place, in: modelContext)
+                if request.hasNickname {
+                    Button("Reset to Original", role: .destructive) {
+                        PlaceEditing.resetName(of: request.place, in: modelContext)
+                    }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { request in

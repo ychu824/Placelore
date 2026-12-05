@@ -3454,26 +3454,6 @@
         }
       }
     },
-    "On" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已开启"
-          }
-        }
-      }
-    },
-    "Off" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已关闭"
-          }
-        }
-      }
-    },
     "No Matching Places" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3500,6 +3480,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你停留过或拍过照的地点会列在这里。"
+          }
+        }
+      }
+    },
+    "No place matches “%@” with the filters that are on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在当前的筛选条件下，没有地点与“%@”匹配。"
+          }
+        }
+      }
+    },
+    "Filters on" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已开启筛选"
           }
         }
       }

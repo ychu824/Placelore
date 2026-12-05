@@ -12,9 +12,13 @@ enum PlaceEditing {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    /// The name the place was found under is no nickname: saving it, or the
+    /// field left as it opened, sets none.
     @MainActor
     static func rename(_ place: Place, to text: String, in context: ModelContext) {
-        guard let nickname = nickname(from: text) else { return }
+        guard let typed = nickname(from: text) else { return }
+        let nickname = typed == place.name ? nil : typed
+        guard nickname != place.nickname else { return }
         place.nickname = nickname
         save(context, after: "rename")
     }

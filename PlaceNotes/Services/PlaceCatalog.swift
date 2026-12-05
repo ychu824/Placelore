@@ -3,6 +3,8 @@ import SwiftData
 
 struct PlaceListItem: Identifiable {
     let place: Place
+    /// Copied out for the sort, which compares it thousands of times.
+    let displayName: String
     let visitCount: Int
     let totalMinutes: Int
     let lastArrival: Date?
@@ -28,38 +30,82 @@ enum PlaceCatalog {
     /// The one rule for what the logbook shows. A place is listed when the
     /// logbook shows at least one of its stays, so the two cannot disagree.
     static func isLogbookVisible(_ visit: Visit, minStayMinutes: Int, now: Date = Date()) -> Bool {
-        visit.isQuickCapture
-            || !visit.journalEntries.isEmpty
-            || visit.effectiveDurationMinutes(cappedAt: nil, now: now) >= minStayMinutes
+        isLogbookVisible(
+            visit,
+            minutes: visit.effectiveDurationMinutes(cappedAt: nil, now: now),
+            minStayMinutes: minStayMinutes
+        )
     }
 
-    static func items(from places: [Place], minStayMinutes: Int) -> [PlaceListItem] {
+    /// The entries are asked for last: they are a relationship, and most
+    /// stays are settled by their length.
+    private static func isLogbookVisible(_ visit: Visit, minutes: Int, minStayMinutes: Int) -> Bool {
+        visit.isQuickCapture || minutes >= minStayMinutes || !visit.journalEntries.isEmpty
+    }
+
+    /// One pass over each place's stays: this runs on every render of the
+    /// list, for every place there is.
+    static func items(from places: [Place], minStayMinutes: Int, now: Date = Date()) -> [PlaceListItem] {
         places.compactMap { place in
+            // The list can be drawn between a delete and the query's update.
+            guard place.isLive else { return nil }
             let visits = place.visits
-            guard visits.contains(where: { isLogbookVisible($0, minStayMinutes: minStayMinutes) }) else {
-                return nil
+            var isListed = false
+            var totalMinutes = 0
+            var lastArrival: Date?
+            for visit in visits {
+                let minutes = visit.effectiveDurationMinutes(cappedAt: nil, now: now)
+                totalMinutes += minutes
+                if lastArrival.map({ visit.arrivalDate > $0 }) ?? true {
+                    lastArrival = visit.arrivalDate
+                }
+                if !isListed {
+                    isListed = isLogbookVisible(visit, minutes: minutes, minStayMinutes: minStayMinutes)
+                }
             }
+            guard isListed else { return nil }
             return PlaceListItem(
                 place: place,
+                displayName: place.displayName,
                 visitCount: visits.count,
-                totalMinutes: visits.reduce(0) { $0 + $1.durationMinutes },
-                lastArrival: visits.map(\.arrivalDate).max()
+                totalMinutes: totalMinutes,
+                lastArrival: lastArrival
             )
         }
     }
 
+    /// What the list shows of `items`: a place has to pass the filters and
+    /// the search, both.
+    static func shown(
+        _ items: [PlaceListItem],
+        query: String,
+        filters: PlaceFilters,
+        sort: PlaceSort,
+        bundle: Bundle = .main
+    ) -> [PlaceListItem] {
+        sorted(
+            items.filter { filters.matches($0.place) && matches($0.place, query: query, bundle: bundle) },
+            by: sort
+        )
+    }
+
+    /// A total order: two places of one name and the same figures must not
+    /// swap rows from one render to the next.
     static func sorted(_ items: [PlaceListItem], by sort: PlaceSort) -> [PlaceListItem] {
         items.sorted { first, second in
+            let firstArrival = first.lastArrival ?? .distantPast
+            let secondArrival = second.lastArrival ?? .distantPast
             switch sort {
             case .hottest:
                 if first.visitCount != second.visitCount { return first.visitCount > second.visitCount }
                 if first.totalMinutes != second.totalMinutes { return first.totalMinutes > second.totalMinutes }
             case .recent:
-                let firstArrival = first.lastArrival ?? .distantPast
-                let secondArrival = second.lastArrival ?? .distantPast
                 if firstArrival != secondArrival { return firstArrival > secondArrival }
             }
-            return first.place.displayName.localizedStandardCompare(second.place.displayName) == .orderedAscending
+            let byName = first.displayName.localizedStandardCompare(second.displayName)
+            if byName != .orderedSame { return byName == .orderedAscending }
+            if firstArrival != secondArrival { return firstArrival > secondArrival }
+            return first.place.id.uuidString < second.place.id.uuidString
         }
     }
 
@@ -73,7 +119,7 @@ enum PlaceCatalog {
             fields.append(PlaceCategorizer.localizedLabel(for: category, bundle: bundle))
         }
         return fields.contains { field in
-            field?.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            field?.range(of: query, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil
         }
     }
 }
@@ -92,16 +138,33 @@ extension PlaceFilters {
         return true
     }
 
-    static func options(for places: [Place]) -> Options {
+    /// A choice whose place has since been renamed or deleted is no longer
+    /// among the options, and must stay listed to be turned off.
+    static func listed(_ options: [String], selected: String?) -> [String] {
+        guard let selected, !options.contains(selected) else { return options }
+        return options + [selected]
+    }
+
+    /// `label` is what a category is shown as: the categories are in the
+    /// order of those names, not of their keys.
+    static func options(
+        for places: [Place],
+        label: (String) -> String = { PlaceCategorizer.localizedLabel(for: $0) }
+    ) -> Options {
         Options(
-            categories: choices(places.map(\.category)),
+            categories: choices(places.map(\.category), shownAs: label),
             cities: choices(places.map(\.city)),
             states: choices(places.map(\.state))
         )
     }
 
-    private static func choices(_ values: [String?]) -> [String] {
+    private static func choices(_ values: [String?], shownAs label: (String) -> String = { $0 }) -> [String] {
         Set(values.compactMap { $0 }.filter { !$0.isEmpty })
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .map { (value: $0, label: label($0)) }
+            .sorted { first, second in
+                let byLabel = first.label.localizedStandardCompare(second.label)
+                return byLabel == .orderedSame ? first.value < second.value : byLabel == .orderedAscending
+            }
+            .map(\.value)
     }
 }

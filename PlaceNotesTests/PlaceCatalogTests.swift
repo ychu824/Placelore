@@ -95,12 +95,51 @@ final class PlaceCatalogTests: XCTestCase {
         XCTAssertEqual(item.lastArrival, now.addingTimeInterval(-2 * 86_400))
     }
 
+    func testAPlaceDeletedBehindTheListIsNotListed() throws {
+        let place = makePlace("Gone")
+        addStay(to: place)
+        try container.mainContext.save()
+        ModelDeletion.delete(place, in: container.mainContext)
+        try container.mainContext.save()
+
+        XCTAssertEqual(PlaceCatalog.items(from: [place], minStayMinutes: minStay, now: now).count, 0)
+    }
+
+    func testAnOpenStayIsMeasuredUpToTheGivenTime() {
+        let place = makePlace("Library")
+        let open = Visit(arrivalDate: now.addingTimeInterval(-5 * 60), departureDate: nil, place: place)
+        place.visits.append(open)
+
+        XCTAssertEqual(PlaceCatalog.items(from: [place], minStayMinutes: minStay, now: now).count, 0)
+
+        let later = PlaceCatalog.items(from: [place], minStayMinutes: minStay, now: now.addingTimeInterval(10 * 60))
+        XCTAssertEqual(later.map(\.totalMinutes), [15])
+    }
+
+    func testTwoPlacesWithOneIdentifierAreTwoRows() {
+        let first = makePlace("Twin")
+        let second = makePlace("Twin")
+        second.id = first.id
+        addStay(to: first)
+        addStay(to: second)
+
+        let items = PlaceCatalog.items(from: [first, second], minStayMinutes: minStay, now: now)
+
+        XCTAssertEqual(Set(items.map(\.id)).count, 2)
+    }
+
     func testAStayIsLogbookVisibleWhenLongEnoughOrCapturedOrWritten() {
         let place = makePlace("Cafe")
         let long = addStay(to: place, minutes: 10)
         let short = addStay(to: place, minutes: 9)
         let captured = addStay(to: place, minutes: 0)
         captured.isQuickCapture = true
+        let written = addStay(to: place, minutes: 1)
+        let entry = JournalEntry(title: "Note", body: "", date: now, photoAssetIdentifiers: [])
+        container.mainContext.insert(entry)
+        entry.place = place
+        entry.visit = written
+        XCTAssertTrue(PlaceCatalog.isLogbookVisible(written, minStayMinutes: minStay))
 
         XCTAssertTrue(PlaceCatalog.isLogbookVisible(long, minStayMinutes: minStay))
         XCTAssertFalse(PlaceCatalog.isLogbookVisible(short, minStayMinutes: minStay))
@@ -146,12 +185,62 @@ final class PlaceCatalogTests: XCTestCase {
         )
     }
 
+    func testPlacesThatTieOnEverythingKeepOneOrder() {
+        let first = makePlace("Starbucks")
+        let second = makePlace("Starbucks")
+        addStay(to: first, daysAgo: 3)
+        addStay(to: second, daysAgo: 3)
+        let items = PlaceCatalog.items(from: [first, second], minStayMinutes: minStay, now: now)
+
+        for sort in PlaceSort.allCases {
+            XCTAssertEqual(
+                PlaceCatalog.sorted(items, by: sort).map(\.id),
+                PlaceCatalog.sorted(items.reversed(), by: sort).map(\.id),
+                "\(sort)"
+            )
+        }
+    }
+
+    func testHottestPutsTheLaterVisitFirstAmongEquals() {
+        let earlier = makePlace("Starbucks", city: "Seattle")
+        let later = makePlace("Starbucks", city: "Tacoma")
+        addStay(to: earlier, daysAgo: 9)
+        addStay(to: later, daysAgo: 2)
+        let items = PlaceCatalog.items(from: [earlier, later], minStayMinutes: minStay, now: now)
+
+        XCTAssertEqual(PlaceCatalog.sorted(items, by: .hottest).map(\.place.city), ["Tacoma", "Seattle"])
+    }
+
+    // MARK: - What the list shows
+
+    func testTheListAppliesSearchAndFiltersTogetherThenSorts() {
+        let cafe = makePlace("Blue Bottle", category: "Cafe", city: "Seattle")
+        let roaster = makePlace("Blue Roaster", category: "Cafe", city: "Seattle")
+        let park = makePlace("Blue Park", category: "Park", city: "Seattle")
+        let other = makePlace("Red Cafe", category: "Cafe", city: "Seattle")
+        addStay(to: cafe, daysAgo: 5)
+        addStay(to: roaster, daysAgo: 1)
+        addStay(to: roaster, daysAgo: 2)
+        addStay(to: park, daysAgo: 3)
+        addStay(to: other, daysAgo: 4)
+        let items = PlaceCatalog.items(from: [cafe, roaster, park, other], minStayMinutes: minStay, now: now)
+
+        // Search alone would keep the park, the filter alone the red cafe.
+        let shown = PlaceCatalog.shown(items, query: "blue", filters: PlaceFilters(category: "Cafe"), sort: .hottest)
+
+        XCTAssertEqual(names(shown), ["Blue Roaster", "Blue Bottle"])
+        XCTAssertEqual(
+            names(PlaceCatalog.shown(items, query: "", filters: PlaceFilters(), sort: .recent)),
+            ["Blue Roaster", "Blue Park", "Red Cafe", "Blue Bottle"]
+        )
+    }
+
     // MARK: - Search
 
     func testSearchReadsTheNamesTheCategoryAndWhereThePlaceIs() {
-        let place = makePlace("Blue Bottle Coffee", category: "Cafe", nickname: "Morning spot", city: "San Francisco", state: "CA")
+        let place = makePlace("Blue Bottle Coffee", category: "Cafe", nickname: "Morning spot", city: "Seattle", state: "WA")
 
-        for query in ["blue bottle", "MORNING", "cafe", "francisco", "ca", "  spot "] {
+        for query in ["blue bottle", "MORNING", "cafe", "seattle", "wa", "  spot "] {
             XCTAssertTrue(PlaceCatalog.matches(place, query: query), query)
         }
         XCTAssertFalse(PlaceCatalog.matches(place, query: "library"))
@@ -161,6 +250,11 @@ final class PlaceCatalogTests: XCTestCase {
         let place = makePlace("Office")
         XCTAssertTrue(PlaceCatalog.matches(place, query: ""))
         XCTAssertTrue(PlaceCatalog.matches(place, query: "   "))
+    }
+
+    func testSearchIgnoresTheWidthOfLatinLetters() {
+        // What a Chinese or Japanese keyboard types in full-width mode.
+        XCTAssertTrue(PlaceCatalog.matches(makePlace("Blue Bottle"), query: "ｂｌｕｅ"))
     }
 
     func testSearchIgnoresAccents() {
@@ -210,6 +304,22 @@ final class PlaceCatalogTests: XCTestCase {
         XCTAssertEqual(options.categories, ["Cafe", "Park"])
         XCTAssertEqual(options.cities, ["San Francisco", "Seattle"])
         XCTAssertEqual(options.states, ["CA", "WA"])
+    }
+
+    func testCategoriesAreSortedByTheNameThatIsShown() {
+        let places = [makePlace("A", category: "Bar"), makePlace("B", category: "Cafe"), makePlace("C", category: "Park")]
+        let shownAs = ["Bar": "Pub", "Cafe": "Coffee", "Park": "Garden"]
+
+        let options = PlaceFilters.options(for: places, label: { shownAs[$0] ?? $0 })
+
+        XCTAssertEqual(options.categories, ["Cafe", "Park", "Bar"])
+    }
+
+    func testAChosenFilterStaysListedWhenNoPlaceHasItAnyMore() {
+        XCTAssertEqual(PlaceFilters.listed(["Cafe", "Park"], selected: "Gym"), ["Cafe", "Park", "Gym"])
+        XCTAssertEqual(PlaceFilters.listed(["Cafe", "Park"], selected: "Park"), ["Cafe", "Park"])
+        XCTAssertEqual(PlaceFilters.listed(["Cafe", "Park"], selected: nil), ["Cafe", "Park"])
+        XCTAssertEqual(PlaceFilters.listed([], selected: nil), [])
     }
 
     private func allPlaces() -> [Place] {

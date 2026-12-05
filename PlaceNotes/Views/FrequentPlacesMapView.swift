@@ -146,7 +146,10 @@ struct FrequentPlacesMapView: View {
         // The camera stays where it is: a filter says which pins, not where
         // to look.
         .onChange(of: filters) { _, _ in
-            rebuildAnnotations()
+            // Behind the list, the return to the screen rebuilds them.
+            if isOnScreen {
+                rebuildAnnotations()
+            }
         }
         .alert("Tracking Disabled", isPresented: $showTrackingAlert) {
             Button("Enable Tracking") {
@@ -174,7 +177,11 @@ struct FrequentPlacesMapView: View {
     /// built after the map has reported its first region and been locked
     /// to it.
     private func openOnPlaces() {
-        guard let region = MapClustering.overviewRegion(for: mapRankings().map { $0.place.coordinate }) else { return }
+        // Every place the map can show, whatever the filters: the camera is
+        // set once, and a filter turned off later must not reveal pins that
+        // are out of view.
+        let everyPlace = MapPlaces.rankings(places: places, monthly: viewModel.monthlyPlaces)
+        guard let region = MapClustering.overviewRegion(for: everyPlace.map { $0.place.coordinate }) else { return }
         hasInitializedCamera = true
         cameraPosition = .region(region)
         visibleRegion = region
