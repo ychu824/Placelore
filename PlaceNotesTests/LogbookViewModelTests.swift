@@ -364,6 +364,56 @@ final class LogbookViewModelTests: XCTestCase {
         XCTAssertEqual(weekCounts(viewModel)[26], 2)
     }
 
+    func testTheStayOfAnEarlierYearIsPickedForItsDay() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 25, 12), departure: date(2026, 5, 25, 13), place: home)
+        let lastYear = makeVisit(arrival: date(2025, 5, 26, 12), departure: date(2025, 5, 26, 13), place: home)
+        let viewModel = LogbookViewModel()
+
+        viewModel.refresh(places: [home], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.onThisDay, OnThisDayPick(visit: lastYear, yearsAgo: 1))
+    }
+
+    func testAStayTooShortForTheLogbookIsNotPickedForItsDay() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(
+            arrival: date(2025, 5, 26, 12), departure: date(2025, 5, 26, 12).addingTimeInterval(5 * 60), place: home
+        )
+        let viewModel = LogbookViewModel()
+
+        viewModel.refresh(places: [home], settings: makeSettings(minStay: 10), referenceDate: date(2026, 5, 26, 18))
+
+        XCTAssertNil(viewModel.onThisDay)
+    }
+
+    func testThePickGoesWithItsStay() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        let lastYear = makeVisit(arrival: date(2025, 5, 26, 12), departure: date(2025, 5, 26, 13), place: home)
+        let viewModel = LogbookViewModel()
+        viewModel.refresh(places: [home], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+
+        ModelDeletion.delete(lastYear, in: container.mainContext)
+
+        XCTAssertNil(viewModel.onThisDay)
+    }
+
+    func testThePickGoesWithItsPlace() {
+        let container = makeContainer()
+        let park = makePlace(in: container, name: "Park", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2025, 5, 26, 12), departure: date(2025, 5, 26, 13), place: park)
+        let viewModel = LogbookViewModel()
+        viewModel.refresh(places: [park], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+
+        // The place alone: its stay is still there, and opens nothing.
+        container.mainContext.delete(park)
+
+        XCTAssertNil(viewModel.onThisDay)
+    }
+
     func testTheStripIsNotShownBeforeTheFirstRefresh() {
         XCTAssertFalse(LogbookViewModel().showsWeek)
     }

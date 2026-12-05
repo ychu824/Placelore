@@ -10,12 +10,20 @@ final class LogbookViewModel: ObservableObject {
     /// Whether the logbook is empty is only known after the first refresh.
     @Published private(set) var hasLoaded = false
     @Published private(set) var week: [WeekStripDay] = []
+    @Published private var loadedOnThisDay: OnThisDayPick?
 
     /// What the last refresh found, less what was deleted since: a view can
     /// be drawn between a delete and the refresh that follows it, and a
     /// deleted stay must not reach a row.
     var sections: [LogbookSection] { loadedSections.compactMap(\.withoutDeletedStays) }
     var today: [Visit] { loadedToday.filter(\.isLive) }
+
+    /// Nothing once its stay or its place is deleted: the card opens the
+    /// place.
+    var onThisDay: OnThisDayPick? {
+        guard let pick = loadedOnThisDay, pick.visit.isLive, pick.visit.place?.isLive == true else { return nil }
+        return pick
+    }
 
     var isEmpty: Bool { sections.isEmpty && today.isEmpty }
 
@@ -43,6 +51,7 @@ final class LogbookViewModel: ObservableObject {
         // Straight from the stays as well: a stay on a trip is still a stay
         // of its day.
         week = WeekStrip.days(around: referenceDate, arrivals: sortedAsc.map(\.arrivalDate))
+        loadedOnThisDay = OnThisDay.pick(from: sortedAsc, on: referenceDate)
         hasLoaded = true
 
         let home = resolveHome(settings: settings, allVisitsSortedAsc: sortedAsc, referenceDate: referenceDate)
