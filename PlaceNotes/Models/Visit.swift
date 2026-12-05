@@ -113,8 +113,12 @@ final class Visit {
 
     /// Reassigns the visit and carries its journal entries along. Entries left
     /// on the old place would show up there and be cascade-deleted with it.
-    func movePlace(to newPlace: Place) {
-        let previous = place
+    ///
+    /// Pass `old` when the visit was already taken off its old place's list:
+    /// that empties `place`, and the entries filed at the old place could no
+    /// longer be told from ones filed elsewhere.
+    func movePlace(to newPlace: Place, from old: Place? = nil) {
+        let previous = old ?? place
         place = newPlace
         for entry in journalEntries where entry.place == nil || entry.place?.id == previous?.id {
             entry.place = newPlace

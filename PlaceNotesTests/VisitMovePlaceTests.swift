@@ -37,6 +37,34 @@ final class VisitMovePlaceTests: XCTestCase {
         XCTAssertEqual(entry.place?.id, corrected.id)
     }
 
+    /// The order the place picker works in: the stay comes off its old
+    /// place's list before it is moved.
+    func testAStayTakenOffItsOldPlaceFirstStillCarriesItsEntries() throws {
+        let original = Place(name: "Cafe A", latitude: 10, longitude: 20)
+        let corrected = Place(name: "Cafe B", latitude: 30, longitude: 40)
+        context.insert(original)
+        context.insert(corrected)
+        let visit = Visit(arrivalDate: Date(), place: original)
+        context.insert(visit)
+        let entry = JournalEntry(photoAssetIdentifiers: ["a.jpg"])
+        context.insert(entry)
+        entry.place = original
+        entry.visit = visit
+        try context.save()
+
+        let previous = visit.place
+        if let index = original.visits.firstIndex(where: { $0.id == visit.id }) {
+            original.visits.remove(at: index)
+        }
+        visit.movePlace(to: corrected, from: previous)
+        try context.save()
+
+        XCTAssertEqual(visit.place?.id, corrected.id)
+        XCTAssertEqual(entry.place?.id, corrected.id)
+        XCTAssertTrue(original.journalEntries.isEmpty)
+        XCTAssertEqual(corrected.journalEntries.map(\.id), [entry.id])
+    }
+
     func testMovePlaceLeavesEntriesFiledElsewhereAlone() {
         let original = Place(name: "Cafe A", latitude: 10, longitude: 20)
         let corrected = Place(name: "Cafe B", latitude: 30, longitude: 40)

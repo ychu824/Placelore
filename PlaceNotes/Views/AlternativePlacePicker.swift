@@ -171,7 +171,7 @@ struct AlternativePlacePicker: View {
             modelContext.insert(newPlace)
         }
 
-        visit.movePlace(to: newPlace)
+        visit.movePlace(to: newPlace, from: previousPlace)
         visit.placeConfirmed = true
 
         var remaining = visit.alternativePlaces.filter { $0.id != candidate.id }
