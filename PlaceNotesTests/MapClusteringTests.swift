@@ -68,6 +68,60 @@ final class MapClusteringTests: XCTestCase {
         XCTAssertLessThanOrEqual(target.span.longitudeDelta, 360)
     }
 
+    func testZoomRegionStaysUsableAtThePoles() {
+        for latitude in [90.0, -90.0, 89.9999, -89.9999] {
+            let span = MapClustering.zoomRegion(for: [c(latitude, 10)]).span
+            XCTAssertTrue(span.latitudeDelta.isFinite && span.longitudeDelta.isFinite, "\(latitude)")
+            XCTAssertGreaterThan(span.latitudeDelta, 0, "\(latitude)")
+            XCTAssertLessThanOrEqual(span.latitudeDelta, 180, "\(latitude)")
+            XCTAssertGreaterThan(span.longitudeDelta, 0, "\(latitude)")
+            XCTAssertLessThanOrEqual(span.longitudeDelta, 360, "\(latitude)")
+        }
+    }
+
+    // MARK: overviewRegion
+
+    func testThereIsNoOverviewOfNoPlaces() {
+        XCTAssertNil(MapClustering.overviewRegion(for: []))
+    }
+
+    func testTheOverviewHoldsEveryPlaceWithPadding() throws {
+        let sanFrancisco = c(37.77, -122.42)
+        let losAngeles = c(34.05, -118.24)
+
+        let overview = try XCTUnwrap(MapClustering.overviewRegion(for: [sanFrancisco, losAngeles]))
+
+        XCTAssertEqual(overview.center.latitude, 35.91, accuracy: 1e-9)
+        XCTAssertEqual(overview.center.longitude, -120.33, accuracy: 1e-9)
+        XCTAssertEqual(overview.span.latitudeDelta, 3.72 * 1.4, accuracy: 1e-9)
+        XCTAssertEqual(overview.span.longitudeDelta, 4.18 * 1.4, accuracy: 1e-9)
+    }
+
+    func testTheOverviewOfOnePlaceShowsItsNeighbourhood() throws {
+        let overview = try XCTUnwrap(MapClustering.overviewRegion(for: [c(37.77, -122.42)]))
+
+        XCTAssertEqual(overview.center.latitude, 37.77, accuracy: 1e-9)
+        XCTAssertEqual(overview.center.longitude, -122.42, accuracy: 1e-9)
+        XCTAssertEqual(overview.span.latitudeDelta, 2_000.0 / 111_320.0, accuracy: 1e-9)
+    }
+
+    func testTheOverviewGoesTheShortWayAcrossTheAntimeridian() throws {
+        let tokyo = c(35.68, 139.69)
+        let sanFrancisco = c(37.77, -122.42)
+
+        let overview = try XCTUnwrap(MapClustering.overviewRegion(for: [tokyo, sanFrancisco]))
+
+        // 97.89 degrees over the Pacific, not 262.11 over Europe.
+        XCTAssertEqual(overview.center.longitude, -171.365, accuracy: 1e-9)
+        XCTAssertEqual(overview.span.longitudeDelta, 97.89 * 1.4, accuracy: 1e-9)
+    }
+
+    // MARK: unique
+
+    func testUniqueKeepsTheFirstOfEachKeyInOrder() {
+        XCTAssertEqual(MapClustering.unique([3, 1, 3, 2, 1]) { $0 }, [3, 1, 2])
+    }
+
     // MARK: canSeparate / hasReached
 
     func testCanSeparateMembersFurtherApartThanTheClusterRadius() {

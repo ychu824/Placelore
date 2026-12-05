@@ -9,6 +9,7 @@ enum MapClustering {
     static let radiusFactor = 0.08
     static let zoomPadding = 1.4
     static let minimumSpanMeters = 300.0
+    static let overviewMinimumSpanMeters = 2_000.0
     static let reachedTolerance = 1.15
 
     private static let metersPerDegree = 111_320.0
@@ -45,16 +46,27 @@ enum MapClustering {
     }
 
     static func zoomRegion(for coordinates: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
+        region(holding: coordinates, minimumSpanMeters: minimumSpanMeters)
+    }
+
+    /// Where the map opens. Nil without places: the map's own default is
+    /// then as good as any.
+    static func overviewRegion(for coordinates: [CLLocationCoordinate2D]) -> MKCoordinateRegion? {
+        coordinates.isEmpty ? nil : region(holding: coordinates, minimumSpanMeters: overviewMinimumSpanMeters)
+    }
+
+    private static func region(
+        holding coordinates: [CLLocationCoordinate2D],
+        minimumSpanMeters: Double
+    ) -> MKCoordinateRegion {
         let latitudes = coordinates.map(\.latitude)
-        let longitudes = coordinates.map(\.longitude)
         let minLatitude = latitudes.min() ?? 0
         let maxLatitude = latitudes.max() ?? 0
-        let minLongitude = longitudes.min() ?? 0
-        let maxLongitude = longitudes.max() ?? 0
+        let longitudes = longitudeArc(holding: coordinates.map(\.longitude))
 
         let center = CLLocationCoordinate2D(
             latitude: (minLatitude + maxLatitude) / 2,
-            longitude: (minLongitude + maxLongitude) / 2
+            longitude: longitudes.center
         )
         let minimumLatitudeDelta = minimumSpanMeters / metersPerDegree
         let minimumLongitudeDelta = minimumSpanMeters / (metersPerDegree * cos(center.latitude * .pi / 180))
@@ -63,9 +75,35 @@ enum MapClustering {
             center: center,
             span: MKCoordinateSpan(
                 latitudeDelta: min(180, max((maxLatitude - minLatitude) * zoomPadding, minimumLatitudeDelta)),
-                longitudeDelta: min(360, max((maxLongitude - minLongitude) * zoomPadding, minimumLongitudeDelta))
+                longitudeDelta: min(360, max(longitudes.span * zoomPadding, minimumLongitudeDelta))
             )
         )
+    }
+
+    /// The shortest arc that holds every longitude: places either side of
+    /// the antimeridian are a few degrees apart, not most of the globe.
+    private static func longitudeArc(holding longitudes: [Double]) -> (center: Double, span: Double) {
+        let sorted = longitudes
+            .map { ($0.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) }
+            .sorted()
+        guard let first = sorted.first, let last = sorted.last else { return (0, 0) }
+
+        var start = first
+        var widestGap = first + 360 - last
+        for (previous, next) in zip(sorted, sorted.dropFirst()) where next - previous > widestGap {
+            widestGap = next - previous
+            start = next
+        }
+
+        let span = 360 - widestGap
+        let center = (start + span / 2).truncatingRemainder(dividingBy: 360)
+        return (center > 180 ? center - 360 : center, span)
+    }
+
+    /// The first element with each key stays, in its place.
+    static func unique<Element, Key: Hashable>(_ elements: [Element], by key: (Element) -> Key) -> [Element] {
+        var seen = Set<Key>()
+        return elements.filter { seen.insert(key($0)).inserted }
     }
 
     static func canSeparate(_ coordinates: [CLLocationCoordinate2D], in region: MKCoordinateRegion) -> Bool {

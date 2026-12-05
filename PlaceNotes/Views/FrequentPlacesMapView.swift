@@ -11,6 +11,7 @@ struct FrequentPlacesMapView: View {
     @State private var selectedPlace: Place?
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var hasInitializedCamera = false
+    @State private var hasOpenedOnPlaces = false
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var cachedAnnotations: [any MapAnnotationItem] = []
     @State private var showTrackingAlert = false
@@ -117,7 +118,16 @@ struct FrequentPlacesMapView: View {
         }
         .task {
             viewModel.refresh(places: places)
+            openOnPlaces()
             rebuildAnnotations()
+        }
+        // The map is taken out of the hierarchy in the background, and a new
+        // one starts from this position. A position the person reached by
+        // hand carries no region, so it would open on the default again.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background, let visibleRegion {
+                cameraPosition = .region(visibleRegion)
+            }
         }
         .onReturnToScreen {
             viewModel.refresh(places: places)
@@ -163,7 +173,20 @@ struct FrequentPlacesMapView: View {
             }
             .map { PlaceRanking(place: $0, qualifiedStays: 0, totalMinutes: 0) }
         rankings.append(contentsOf: extras)
-        return rankings
+        // Two annotations with one identity are undefined behaviour in the map.
+        return MapClustering.unique(rankings) { $0.place.id }
+    }
+
+    /// `.automatic` cannot do this: it fits the annotations, and they are
+    /// built after the map has reported its first region and been locked
+    /// to it.
+    private func openOnPlaces() {
+        guard !hasOpenedOnPlaces,
+              let region = MapClustering.overviewRegion(for: mapRankings().map { $0.place.coordinate }) else { return }
+        hasOpenedOnPlaces = true
+        hasInitializedCamera = true
+        cameraPosition = .region(region)
+        visibleRegion = region
     }
 
     /// Rebuilds annotations only when region or data changes — not on every render.
@@ -256,20 +279,37 @@ struct ClusterItem: MapAnnotationItem {
         return "cluster-\(memberIDs)"
     }
 
-    var totalVisits: Int {
-        rankings.reduce(0) { $0 + $1.totalVisits }
+    /// What a pill draws. Each figure walks every member's visits, so a
+    /// render takes them from here once instead of asking five times.
+    struct Summary: Equatable {
+        let placeCount: Int
+        let totalVisits: Int
+        let leadingEmojis: String
+
+        /// Follows the total because that is the number the pill shows. The
+        /// total is never below its largest member, so a hot place keeps its
+        /// heat when it merges into a cluster (#158).
+        var intensity: FlameIntensity {
+            FlameIntensity(visitCount: totalVisits)
+        }
     }
 
-    var leadingRankings: [PlaceRanking] {
-        Array(rankings.mostVisitedFirst.prefix(2))
+    var summary: Summary {
+        let counted = rankings.map { (emoji: $0.place.emoji, visits: $0.totalVisits) }
+        let leading = counted.enumerated()
+            .sorted { lhs, rhs in
+                lhs.element.visits == rhs.element.visits
+                    ? lhs.offset < rhs.offset
+                    : lhs.element.visits > rhs.element.visits
+            }
+            .prefix(2)
+        return Summary(
+            placeCount: rankings.count,
+            totalVisits: counted.reduce(0) { $0 + $1.visits },
+            leadingEmojis: leading.map(\.element.emoji).joined()
+        )
     }
 
-    /// Follows the total because that is the number the pill shows. The total
-    /// is never below its largest member, so a hot place keeps its heat when
-    /// it merges into a cluster (#158).
-    var flameIntensity: FlameIntensity {
-        FlameIntensity(visitCount: totalVisits)
-    }
 }
 
 extension Array where Element == PlaceRanking {
@@ -391,38 +431,35 @@ struct ClusterAnnotationView: View {
 
     @ScaledMetric(relativeTo: .subheadline) private var emojiSize: CGFloat = 18
 
-    private var topEmojis: String {
-        cluster.leadingRankings.map { $0.place.emoji }.joined()
-    }
-
-    private var accessibilityText: String {
-        let places = String(localized: "\(cluster.rankings.count) places")
-        let visits = String(localized: "\(cluster.totalVisits) visits")
+    static func accessibilityText(for summary: ClusterItem.Summary) -> String {
+        let places = String(localized: "\(summary.placeCount) places")
+        let visits = String(localized: "\(summary.totalVisits) visits")
         return "\(places), \(visits)"
     }
 
     var body: some View {
+        let summary = cluster.summary
         HStack(spacing: 6) {
-            Text(topEmojis)
+            Text(summary.leadingEmojis)
                 .font(.system(size: emojiSize))
                 .tracking(-2)
 
-            if cluster.totalVisits > 0 {
+            if summary.totalVisits > 0 {
                 Circle()
                     .fill(Color.theme(.textSecondary).opacity(0.5))
                     .frame(width: 4, height: 4)
 
-                Text("\(cluster.totalVisits)")
+                Text("\(summary.totalVisits)")
                     .font(.themeNumeral(.subheadline))
-                    .foregroundStyle(.theme(cluster.flameIntensity.palette?.text ?? .textPrimary))
+                    .foregroundStyle(.theme(summary.intensity.palette?.text ?? .textPrimary))
             }
         }
         .padding(.vertical, 8)
         .padding(.leading, 10)
-        .padding(.trailing, cluster.totalVisits > 0 ? 14 : 10)
-        .modifier(HeatCapsuleStyle(intensity: cluster.flameIntensity, isOnScreen: pulsesWhenHot))
+        .padding(.trailing, summary.totalVisits > 0 ? 14 : 10)
+        .modifier(HeatCapsuleStyle(intensity: summary.intensity, isOnScreen: pulsesWhenHot))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel(Self.accessibilityText(for: summary))
     }
 }
 

@@ -15,10 +15,35 @@ final class MapClusterHeatTests: XCTestCase {
         return PlaceRanking(place: place, qualifiedStays: visitCount, totalMinutes: visitCount * 60)
     }
 
+    func testASummaryCarriesWhatThePillDraws() {
+        let quiet = makeRanking(name: "Quiet", visitCount: 2)
+        let busiest = makeRanking(name: "Busiest", visitCount: 9)
+        let busy = makeRanking(name: "Busy", visitCount: 5)
+        quiet.place.customEmoji = "🌙"
+        busiest.place.customEmoji = "🔥"
+        busy.place.customEmoji = "⭐️"
+        let cluster = ClusterItem(
+            coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: -122.1),
+            rankings: [quiet, busiest, busy]
+        )
+
+        let summary = cluster.summary
+
+        XCTAssertEqual(summary.placeCount, 3)
+        XCTAssertEqual(summary.totalVisits, 16)
+        XCTAssertEqual(summary.leadingEmojis, "🔥⭐️")
+        XCTAssertEqual(summary.intensity, FlameIntensity(visitCount: 16))
+    }
+
+    /// Each place's emoji is its index, so a test can say which ones lead.
     private func makeCluster(visitCounts: [Int]) -> ClusterItem {
         ClusterItem(
             coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: -122.1),
-            rankings: visitCounts.enumerated().map { makeRanking(name: "Place \($0.offset)", visitCount: $0.element) }
+            rankings: visitCounts.enumerated().map { index, count in
+                let ranking = makeRanking(name: "Place \(index)", visitCount: count)
+                ranking.place.customEmoji = String(index)
+                return ranking
+            }
         )
     }
 
@@ -38,43 +63,43 @@ final class MapClusterHeatTests: XCTestCase {
     /// it into a cluster.
     func testClusterKeepsHeatOfItsHottestPlace() {
         let cluster = makeCluster(visitCounts: [1, 21, 2, 6])
-        XCTAssertEqual(cluster.flameIntensity, .blazing)
+        XCTAssertEqual(cluster.summary.intensity, .blazing)
     }
 
     func testClusterTotalVisitsSumsItsMembers() {
-        XCTAssertEqual(makeCluster(visitCounts: [1, 21, 2, 6]).totalVisits, 30)
+        XCTAssertEqual(makeCluster(visitCounts: [1, 21, 2, 6]).summary.totalVisits, 30)
     }
 
     func testClusterHeatFollowsItsTotalVisits() {
         // Four 4-visit places: the pill reads 16, so it is as hot as a single 16.
         let cluster = makeCluster(visitCounts: [4, 4, 4, 4])
-        XCTAssertEqual(cluster.totalVisits, 16)
-        XCTAssertEqual(cluster.flameIntensity, .hot)
+        XCTAssertEqual(cluster.summary.totalVisits, 16)
+        XCTAssertEqual(cluster.summary.intensity, .hot)
     }
 
     func testClusterIsNeverCoolerThanItsHottestPlace() {
-        XCTAssertEqual(makeCluster(visitCounts: [21, 0]).flameIntensity, .blazing)
-        XCTAssertEqual(makeCluster(visitCounts: [0, 12]).flameIntensity, .hot)
+        XCTAssertEqual(makeCluster(visitCounts: [21, 0]).summary.intensity, .blazing)
+        XCTAssertEqual(makeCluster(visitCounts: [0, 12]).summary.intensity, .hot)
     }
 
     func testClusterWithNoVisitsHasNoHeat() {
         let cluster = makeCluster(visitCounts: [0, 0])
-        XCTAssertEqual(cluster.totalVisits, 0)
-        XCTAssertEqual(cluster.flameIntensity, FlameIntensity.none)
+        XCTAssertEqual(cluster.summary.totalVisits, 0)
+        XCTAssertEqual(cluster.summary.intensity, FlameIntensity.none)
     }
 
-    func testLeadingRankingsAreTheTwoMostVisited() {
+    func testThePillLeadsWithItsTwoMostVisitedPlaces() {
         let cluster = makeCluster(visitCounts: [1, 21, 2, 6])
-        XCTAssertEqual(cluster.leadingRankings.map(\.place.name), ["Place 1", "Place 3"])
+        XCTAssertEqual(cluster.summary.leadingEmojis, "13")
     }
 
-    func testLeadingRankingsKeepRankingOrderOnTies() {
+    func testLeadingPlacesKeepTheirOrderOnTies() {
         let cluster = makeCluster(visitCounts: [3, 3, 3])
-        XCTAssertEqual(cluster.leadingRankings.map(\.place.name), ["Place 0", "Place 1"])
+        XCTAssertEqual(cluster.summary.leadingEmojis, "01")
     }
 
     func testClusterOfWarmAndHotPlacesIsHot() {
         let cluster = makeCluster(visitCounts: [5, 12])
-        XCTAssertEqual(cluster.flameIntensity, .hot)
+        XCTAssertEqual(cluster.summary.intensity, .hot)
     }
 }

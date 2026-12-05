@@ -171,6 +171,7 @@ struct TopPlacesSection: View {
                             Image(systemName: "chevron.right")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
                         }
                         .padding(.vertical, 10)
                         .contentShape(Rectangle())
