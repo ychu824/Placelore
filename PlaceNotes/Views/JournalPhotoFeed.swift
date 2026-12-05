@@ -38,6 +38,9 @@ struct JournalPhotoFeed: View {
             }
             .frame(height: 0)
 
+            JournalStatusLine()
+                .padding(.horizontal)
+
             if items.isEmpty {
                 PhotoFeedEmptyState().frame(minHeight: 360)
             } else {

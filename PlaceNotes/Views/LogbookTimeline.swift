@@ -53,6 +53,13 @@ struct LogbookTimeline: View {
         let verdicts = feedbackVerdictsByVisit
         let actions = rowActions
         List {
+            Section {
+                JournalStatusLine()
+                    .listRowInsets(EdgeInsets())
+            }
+            .listRowBackground(Color.clear)
+            .listSectionSpacing(Theme.Spacing.cardGap)
+
             CurrentStaySection(
                 onOpenPlace: { selectedPlace = $0 },
                 onAddNote: { stayForNote = $0 }
