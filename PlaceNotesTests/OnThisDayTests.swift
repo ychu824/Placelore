@@ -182,10 +182,10 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertEqual(pick(on: after, calendar: chinese), OnThisDayPick(visit: stay, yearsAgo: 1))
     }
 
-    func testTheEyebrowCountsTheYears() throws {
-        XCTAssertEqual(OnThisDay.eyebrow(yearsAgo: 1, bundle: try bundle("en")), "On this day · 1 year ago")
-        XCTAssertEqual(OnThisDay.eyebrow(yearsAgo: 3, bundle: try bundle("en")), "On this day · 3 years ago")
-        XCTAssertEqual(OnThisDay.eyebrow(yearsAgo: 3, bundle: try bundle("zh-Hans")), "那年今日 · 3 年前")
+    func testTheYearsAreCountedInWords() throws {
+        XCTAssertEqual(OnThisDay.yearsAgoText(1, bundle: try bundle("en")), "1 year ago")
+        XCTAssertEqual(OnThisDay.yearsAgoText(3, bundle: try bundle("en")), "3 years ago")
+        XCTAssertEqual(OnThisDay.yearsAgoText(3, bundle: try bundle("zh-Hans")), "3 年前")
     }
 
     func testAStayNothingWasWrittenAboutIsToldByItsTimeAndLength() throws {

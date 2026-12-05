@@ -51,6 +51,22 @@ final class StayEntriesTests: XCTestCase {
         return entry
     }
 
+    func testTheFirstPhotoIsTheFirstOfTheEarliestEntryThatHasOne() {
+        let stay = makeStay(departure: departure)
+        makeEntry(body: "No photo", at: arrival.addingTimeInterval(60), tiedTo: stay)
+        makeEntry(at: arrival.addingTimeInterval(1800), photos: ["late-1.jpg", "late-2.jpg"], tiedTo: stay)
+        makeEntry(at: arrival.addingTimeInterval(600), photos: ["early-1.jpg", "early-2.jpg"])
+
+        XCTAssertEqual(StayEntries.firstPhoto(for: stay), "early-1.jpg")
+    }
+
+    func testAStayNothingWasPhotographedDuringHasNoFirstPhoto() {
+        let stay = makeStay(departure: departure)
+        makeEntry(body: "No photo", at: arrival.addingTimeInterval(60), tiedTo: stay)
+
+        XCTAssertNil(StayEntries.firstPhoto(for: stay))
+    }
+
     func testAnEntryTiedToTheStayBelongsWhateverItsDate() {
         let stay = makeStay(departure: departure)
         let entry = makeEntry(body: "Later thought", at: departure.addingTimeInterval(86_400), tiedTo: stay)

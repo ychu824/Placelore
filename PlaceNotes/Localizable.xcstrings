@@ -3633,7 +3633,17 @@
         }
       }
     },
-    "On this day · %lld years ago" : {
+    "On this day" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那年今日"
+          }
+        }
+      }
+    },
+    "%lld years ago" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3641,13 +3651,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "On this day · %lld year ago"
+                  "value" : "%lld year ago"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "On this day · %lld years ago"
+                  "value" : "%lld years ago"
                 }
               }
             }
@@ -3656,7 +3666,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "那年今日 · %lld 年前"
+            "value" : "%lld 年前"
           }
         }
       }

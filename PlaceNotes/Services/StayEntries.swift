@@ -44,6 +44,10 @@ enum StayEntries {
         belonging(to: visit, now: now).reduce(0) { $0 + $1.photoAssetIdentifiers.count }
     }
 
+    static func firstPhoto(for visit: Visit, now: Date = Date()) -> String? {
+        belonging(to: visit, now: now).lazy.compactMap(\.photoAssetIdentifiers.first).first
+    }
+
     /// How far outside the stay a moment is; zero during it. A stay still
     /// open ends now, or when it stopped being the current one.
     private static func gap(from date: Date, to visit: Visit, now: Date) -> TimeInterval {
