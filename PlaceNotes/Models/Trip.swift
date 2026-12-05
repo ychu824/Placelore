@@ -26,6 +26,13 @@ struct Trip: Identifiable, Hashable {
         return days + 1
     }
 
+    /// The stays that are still there. The screen that shows a trip holds
+    /// it as it was built, and a stay or its place can be deleted from a
+    /// screen pushed on top of it.
+    var liveVisits: [Visit] {
+        visits.filter { $0.isLive && $0.place?.isLive == true }
+    }
+
     static func == (lhs: Trip, rhs: Trip) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }

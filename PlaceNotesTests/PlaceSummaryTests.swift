@@ -171,11 +171,34 @@ final class PlaceSummaryTests: XCTestCase {
     func testTheJournalHeaderCountsNotesAndPhotos() throws {
         let place = makePlace()
         addEntry(to: place)
+        addEntry(to: place)
         addEntry(to: place, photos: ["a.jpg", "b.jpg"])
         let summary = PlaceSummary(place, now: noon)
 
-        XCTAssertEqual(summary.journalCountsText(bundle: try bundle("en")), "2 notes · 2 photos")
-        XCTAssertEqual(summary.journalCountsText(bundle: try bundle("zh-Hans")), "2 条笔记 · 2 张照片")
+        XCTAssertEqual(summary.journalCountsText(bundle: try bundle("en")), "3 notes · 2 photos")
+        XCTAssertEqual(summary.journalCountsText(bundle: try bundle("zh-Hans")), "3 条笔记 · 2 张照片")
+    }
+
+    func testTheJournalHeaderCountsOnePhotoAsOne() throws {
+        let place = makePlace()
+        addEntry(to: place)
+        addEntry(to: place, photos: ["a.jpg"])
+
+        XCTAssertEqual(PlaceSummary(place, now: noon).journalCountsText(bundle: try bundle("en")), "2 notes · 1 photo")
+    }
+
+    /// "This year" is the year of the moment the line is written for, not
+    /// of the day the test runs.
+    func testTheLineUnderTheNameReadsTheYearFromTheGivenMoment() throws {
+        let place = makePlace()
+        addStay(to: place, hoursAgo: 24, minutes: 90)
+        let aYearOn = noon.addingTimeInterval(365 * 86_400)
+        let summary = PlaceSummary(place, now: aYearOn)
+
+        XCTAssertEqual(
+            summary.detailLine(now: aYearOn, locale: en, timeZone: utc, bundle: try bundle("en")),
+            "1h 30m total · last visit May 2026"
+        )
     }
 
     func testTheJournalHeaderLeavesOutPhotosWhenThereAreNone() throws {
@@ -212,6 +235,28 @@ final class PlaceSummaryTests: XCTestCase {
         XCTAssertEqual(summary.totalMinutes, 60)
         XCTAssertEqual(summary.lastArrival, noon.addingTimeInterval(-48 * 3600))
         XCTAssertEqual(summary.entryCount, 1)
+        XCTAssertEqual(summary.photoCount, 0)
+    }
+
+    /// Once the delete is saved, a model no longer says it is deleted.
+    func testAStayAndAnEntryDeletedAndSavedAreNotCounted() throws {
+        let place = makePlace()
+        addStay(to: place, hoursAgo: 48, minutes: 60)
+        let gone = addStay(to: place, hoursAgo: 24, minutes: 30)
+        let goneEntry = JournalEntry(body: "Gone", photoAssetIdentifiers: ["a.jpg"])
+        context.insert(goneEntry)
+        goneEntry.place = place
+        try context.save()
+
+        context.delete(gone)
+        context.delete(goneEntry)
+        try context.save()
+
+        let summary = PlaceSummary(place, now: noon)
+
+        XCTAssertEqual(summary.visitCount, 1)
+        XCTAssertEqual(summary.totalMinutes, 60)
+        XCTAssertEqual(summary.entryCount, 0)
         XCTAssertEqual(summary.photoCount, 0)
     }
 }

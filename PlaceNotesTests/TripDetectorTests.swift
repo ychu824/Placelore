@@ -293,6 +293,40 @@ final class TripDetectorTests: XCTestCase {
         XCTAssertFalse(result.loose.contains(where: { $0 === orphan }))
     }
 
+    // MARK: - liveVisits
+
+    func testATripLeavesOutAStayDeletedSinceItWasBuilt() throws {
+        let container = makeContainer()
+        let home = nyc(in: container)
+        let hotel = sea(in: container)
+        let kept = makeVisit(arrival: date(2026, 5, 1, 10), departure: date(2026, 5, 1, 18), place: hotel)
+        let gone = makeVisit(arrival: date(2026, 5, 2, 10), departure: date(2026, 5, 2, 18), place: hotel)
+        try container.mainContext.save()
+        let trip = TripDetector.buildTrip(from: [kept, gone], home: home.coordinate)
+
+        container.mainContext.delete(gone)
+        try container.mainContext.save()
+
+        XCTAssertEqual(trip.liveVisits.map(\.arrivalDate), [date(2026, 5, 1, 10)])
+    }
+
+    /// Between the delete of a place and its save, its stays are not yet
+    /// deleted themselves.
+    func testATripLeavesOutTheStaysOfAPlaceBeingDeleted() throws {
+        let container = makeContainer()
+        let home = nyc(in: container)
+        let hotel = sea(in: container)
+        let museum = makePlace(in: container, name: "Museum", lat: 47.61, lon: -122.34)
+        let atHotel = makeVisit(arrival: date(2026, 5, 1, 10), departure: date(2026, 5, 1, 18), place: hotel)
+        let atMuseum = makeVisit(arrival: date(2026, 5, 2, 10), departure: date(2026, 5, 2, 18), place: museum)
+        try container.mainContext.save()
+        let trip = TripDetector.buildTrip(from: [atHotel, atMuseum], home: home.coordinate)
+
+        container.mainContext.delete(museum)
+
+        XCTAssertEqual(trip.liveVisits.map(\.arrivalDate), [date(2026, 5, 1, 10)])
+    }
+
     // MARK: - buildTrip
 
     func testBuildTripComputesMeanDistance() {

@@ -35,6 +35,37 @@ enum PlaceEditing {
         save(context, after: "delete")
     }
 
+    /// What the delete takes with it, said before it is done: the stays, and
+    /// the notes and photos that go with the place.
+    static func deleteMessage(
+        name: String,
+        visitCount: Int,
+        noteCount: Int,
+        photoCount: Int,
+        bundle: Bundle = .main
+    ) -> String {
+        var counts: [String] = []
+        if noteCount > 0 { counts.append(String(localized: "\(noteCount) notes", bundle: bundle)) }
+        if photoCount > 0 { counts.append(String(localized: "\(photoCount) photos", bundle: bundle)) }
+        let extras: String? = switch counts.count {
+        case 0: nil
+        case 1: counts[0]
+        default: String(localized: "\(counts[0]) and \(counts[1])", bundle: bundle)
+        }
+        // Whole sentences per case: how two of them are joined is not the
+        // same in every language.
+        switch (visitCount > 0, extras) {
+        case (true, nil):
+            return String(localized: "Delete \"\(name)\" and all \(visitCount) recorded visits? This cannot be undone.", bundle: bundle)
+        case (true, let extras?):
+            return String(localized: "Delete \"\(name)\" and all \(visitCount) recorded visits? \(extras) will be deleted too. This cannot be undone.", bundle: bundle)
+        case (false, nil):
+            return String(localized: "Delete \"\(name)\"? This cannot be undone.", bundle: bundle)
+        case (false, let extras?):
+            return String(localized: "Delete \"\(name)\"? \(extras) will be deleted too. This cannot be undone.", bundle: bundle)
+        }
+    }
+
     @MainActor
     private static func save(_ context: ModelContext, after change: String) {
         do {

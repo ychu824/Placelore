@@ -14,6 +14,22 @@ struct MapFoot<Controls: View, Rest: View>: View {
     /// What the foot holds while no place is selected.
     @ViewBuilder let rest: Rest
 
+    init(
+        place: Place?,
+        onOpen: @escaping (Place) -> Void,
+        onAddNote: @escaping (Place) -> Void,
+        onClose: @escaping () -> Void,
+        @ViewBuilder controls: () -> Controls,
+        @ViewBuilder rest: () -> Rest
+    ) {
+        self.place = place
+        self.onOpen = onOpen
+        self.onAddNote = onAddNote
+        self.onClose = onClose
+        self.controls = controls()
+        self.rest = rest()
+    }
+
     /// The card has the height the map leaves it. Past this size it does not
     /// fit over the map of a small phone, and the round buttons above it
     /// grow into what the map shows.
@@ -28,7 +44,7 @@ struct MapFoot<Controls: View, Rest: View>: View {
                 // and not for a place picked from a cluster's list: it has no
                 // pin of its own for the map to deselect.
                 if shown != nil {
-                    MapRoundButton(systemImage: "xmark", label: "Close", action: onClose)
+                    MapRoundButton(systemImage: "xmark", label: "Close place card", action: onClose)
                         .transition(.opacity)
                 }
                 Spacer(minLength: 0)
@@ -40,6 +56,7 @@ struct MapFoot<Controls: View, Rest: View>: View {
             if let shown {
                 PlaceCard(place: shown, onOpen: { onOpen(shown) }, onAddNote: { onAddNote(shown) })
                     .dynamicTypeSize(...Self.largestCardText)
+                    .accessibilityAction(.escape, onClose)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             } else {
                 rest
@@ -54,9 +71,24 @@ struct MapFoot<Controls: View, Rest: View>: View {
     }
 }
 
+extension MapFoot where Rest == EmptyView {
+    init(
+        place: Place?,
+        onOpen: @escaping (Place) -> Void,
+        onAddNote: @escaping (Place) -> Void,
+        onClose: @escaping () -> Void,
+        @ViewBuilder controls: () -> Controls
+    ) {
+        self.init(place: place, onOpen: onOpen, onAddNote: onAddNote, onClose: onClose, controls: controls) {
+            EmptyView()
+        }
+    }
+}
+
 struct MapRoundButton: View {
     let systemImage: String
     let label: LocalizedStringKey
+    var isSelected = false
     let action: () -> Void
 
     var body: some View {
@@ -75,5 +107,6 @@ struct MapRoundButton: View {
                 .overlay(Circle().strokeBorder(.theme(.cardBorder), lineWidth: 1))
         }
         .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

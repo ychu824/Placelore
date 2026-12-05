@@ -42,6 +42,7 @@ struct PlaceDetailView: View {
                 // Deleted from here, and on its way off the stack: saying
                 // that it is unavailable would flash by.
                 Color.theme(.background)
+                    .ignoresSafeArea()
             } else {
                 ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -337,6 +338,8 @@ private struct PlaceStatTiles: View {
             PlaceStatTile(value: "\(summary.visitCount)", label: "Visits")
             PlaceStatTile(value: DurationText.short(minutes: summary.totalMinutes), label: "Total Time")
             PlaceStatTile(value: summary.lastVisitText() ?? "—", label: "Last Visit")
+                // A dash, read aloud, says nothing: the count before it does.
+                .accessibilityHidden(summary.lastArrival == nil)
         }
     }
 }
@@ -389,6 +392,8 @@ private struct PlaceJournalHeader: View {
                 Label("New Entry", systemImage: "plus.circle")
                     .labelStyle(.iconOnly)
                     .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
         }
     }

@@ -97,7 +97,6 @@ struct FrequentPlacesMapView: View {
                 MapRoundButton(systemImage: "location.fill", label: "My location") {
                     goToCurrentLocation()
                 }
-            } rest: {
             }
         }
         .hidesTabBarScrim()
@@ -112,7 +111,10 @@ struct FrequentPlacesMapView: View {
             }
         }
         .sheet(item: $listedCluster, onDismiss: {
-            selectedPlace = pendingPlace
+            // Closed without a pick, the card that was up stays up.
+            if let pendingPlace {
+                selectedPlace = pendingPlace
+            }
             pendingPlace = nil
         }) { cluster in
             ClusterPlacesSheet(rankings: cluster.rankings) { place in
@@ -127,8 +129,7 @@ struct FrequentPlacesMapView: View {
             // camera stays where the person left it. Not `hasInitializedCamera`:
             // the map can report its first region before this runs.
             if !hasOpened {
-                hasOpened = true
-                openOnPlaces()
+                hasOpened = openOnPlaces()
             }
             rebuildAnnotations()
         }
@@ -150,6 +151,10 @@ struct FrequentPlacesMapView: View {
                 selectedPlace = nil
             }
             viewModel.refresh(places: places)
+            // The first places came after the map did.
+            if !hasOpened {
+                hasOpened = openOnPlaces()
+            }
             rebuildAnnotations()
         }
         // The camera stays where it is: a filter says which pins, not where
@@ -185,20 +190,27 @@ struct FrequentPlacesMapView: View {
     /// `.automatic` cannot do this: it fits the annotations, and they are
     /// built after the map has reported its first region and been locked
     /// to it.
-    private func openOnPlaces() {
+    @discardableResult
+    private func openOnPlaces() -> Bool {
         // Every place the map can show, whatever the filters: the camera is
         // set once, and a filter turned off later must not reveal pins that
         // are out of view.
         let everyPlace = MapPlaces.rankings(places: places, monthly: viewModel.monthlyPlaces)
-        guard let region = MapClustering.overviewRegion(for: everyPlace.map { $0.place.coordinate }) else { return }
+        guard let region = MapClustering.overviewRegion(for: everyPlace.map { $0.place.coordinate }) else { return false }
         hasInitializedCamera = true
         cameraPosition = .region(region)
         visibleRegion = region
+        return true
     }
 
     /// Rebuilds annotations only when region or data changes — not on every render.
     private func rebuildAnnotations() {
         let rankings = mapRankings()
+        // A card for a place whose pin a filter took away would point at
+        // nothing.
+        if let selected = selectedPlace, !rankings.contains(where: { $0.place.id == selected.id }) {
+            selectedPlace = nil
+        }
         let newAnnotations: [any MapAnnotationItem]
         if let region = visibleRegion {
             let clusterRadius = region.span.latitudeDelta * MapClustering.radiusFactor

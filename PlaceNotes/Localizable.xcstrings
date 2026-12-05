@@ -3514,16 +3514,6 @@
         }
       }
     },
-    "Close" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭"
-          }
-        }
-      }
-    },
     "My location" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3540,6 +3530,105 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多"
+          }
+        }
+      }
+    },
+    "Delete \"%@\" and all %lld recorded visits? %@ will be deleted too. This cannot be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete \"%1$@\" and all %#@visits@? %3$@ will be deleted too. This cannot be undone."
+          },
+          "substitutions" : {
+            "visits" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg recorded visit"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg recorded visits"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除“%1$@”及其全部 %2$lld 条到访记录？%3$@也会一并删除。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Delete \"%@\"? This cannot be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除“%@”？此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Delete \"%@\"? %@ will be deleted too. This cannot be undone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除“%1$@”？%2$@也会一并删除。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "%@ and %@" : {
+      "comment" : "Two counts in one sentence: \"12 notes and 30 photos\".",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@和 %2$@"
+          }
+        }
+      }
+    },
+    "Close place card" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭地点卡片"
+          }
+        }
+      }
+    },
+    "Show every sample" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示全部样本"
+          }
+        }
+      }
+    },
+    "Show the whole route" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示整条轨迹"
           }
         }
       }

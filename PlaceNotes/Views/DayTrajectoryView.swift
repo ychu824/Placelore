@@ -89,29 +89,18 @@ struct DayTrajectoryView: View {
                 onClose: { selectedPlace = nil }
             ) {
                 VStack(spacing: 12) {
-                    Button {
+                    MapRoundButton(
+                        systemImage: showAllSamples ? "circle.grid.3x3.fill" : "circle.grid.3x3",
+                        label: "Show every sample",
+                        isSelected: showAllSamples
+                    ) {
                         showAllSamples.toggle()
-                    } label: {
-                        Image(systemName: showAllSamples ? "circle.grid.3x3.fill" : "circle.grid.3x3")
-                            .font(.title3)
-                            .foregroundStyle(showAllSamples ? Color.accentColor : Color.theme(.textPrimary))
-                            .padding(12)
-                            .background(.regularMaterial)
-                            .clipShape(Circle())
-                            .shadow(radius: 2)
                     }
-                    Button {
+                    MapRoundButton(systemImage: "scope", label: "Show the whole route") {
                         selectedVisit = nil
                         withAnimation {
                             cameraPosition = initialCamera(segments: segments, places: liveDayPlaces)
                         }
-                    } label: {
-                        Image(systemName: "scope")
-                            .font(.title3)
-                            .padding(12)
-                            .background(.regularMaterial)
-                            .clipShape(Circle())
-                            .shadow(radius: 2)
                     }
                 }
             } rest: {
@@ -147,10 +136,14 @@ struct DayTrajectoryView: View {
         // place's own screen can delete the place or one of its stays.
         .onChange(of: openedPlace == nil) { _, isBack in
             if isBack {
-                if selectedPlace?.isLive == false {
+                // Only when something went: reading the day again fetches
+                // all of its samples, in the middle of the pop.
+                if dayPlaces.contains(where: { !$0.isLive }) || dayVisits.contains(where: { !$0.isLive }) {
+                    reloadData()
+                }
+                if let selected = selectedPlace, !liveDayPlaces.contains(where: { $0.id == selected.id }) {
                     selectedPlace = nil
                 }
-                reloadData()
             }
         }
         .task(id: day) {

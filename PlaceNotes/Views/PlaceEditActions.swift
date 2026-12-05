@@ -17,7 +17,7 @@ struct PlaceEditRequest: Identifiable {
     let displayName: String
     let originalName: String
     let hasNickname: Bool
-    let visitCount: Int
+    let deleteMessage: String
 
     init(_ kind: Kind, _ place: Place) {
         self.kind = kind
@@ -25,7 +25,13 @@ struct PlaceEditRequest: Identifiable {
         displayName = place.displayName
         originalName = place.name
         hasNickname = place.nickname != nil
-        visitCount = place.visits.count
+        let summary = PlaceSummary(place)
+        deleteMessage = PlaceEditing.deleteMessage(
+            name: place.displayName,
+            visitCount: summary.visitCount,
+            noteCount: summary.entryCount,
+            photoCount: summary.photoCount
+        )
     }
 }
 
@@ -92,7 +98,7 @@ private struct PlaceEditDialogs: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { request in
-                Text("Delete \"\(request.displayName)\" and all \(request.visitCount) recorded visits? This cannot be undone.")
+                Text(request.deleteMessage)
             }
     }
 }

@@ -7,15 +7,34 @@ struct PlaceCard: View {
     let onOpen: () -> Void
     let onAddNote: () -> Void
 
+    /// VoiceOver is taken to the card when it comes up: it comes up far, in
+    /// the reading order, from the pin that was tapped.
+    @AccessibilityFocusState private var isSummaryFocused: Bool
+
     var body: some View {
         // The place can be deleted while its card is up.
         if place.isLive {
+            let summary = PlaceSummary(place)
             VStack(alignment: .leading, spacing: Theme.Spacing.cardGap) {
-                PlaceCardSummary(place: place, summary: PlaceSummary(place))
+                // The buttons always show. Over a map too short for all
+                // that is said of the place, less is said, and then it
+                // scrolls.
+                ViewThatFits(in: .vertical) {
+                    PlaceCardSummary(place: place, summary: summary, isCompact: false, focus: $isSummaryFocused)
+                    PlaceCardSummary(place: place, summary: summary, isCompact: true, focus: $isSummaryFocused)
+                    ScrollView {
+                        PlaceCardSummary(place: place, summary: summary, isCompact: true, focus: $isSummaryFocused)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
                 PlaceCardActions(onOpen: onOpen, onAddNote: onAddNote)
             }
             .padding(Theme.Spacing.cardPadding)
             .themeCard()
+            .accessibilityElement(children: .contain)
+            .task(id: place.persistentModelID) {
+                isSummaryFocused = true
+            }
         }
     }
 }
@@ -23,6 +42,10 @@ struct PlaceCard: View {
 private struct PlaceCardSummary: View {
     let place: Place
     let summary: PlaceSummary
+    /// The name, where it is and how often: the rest is on the place's own
+    /// screen.
+    let isCompact: Bool
+    let focus: AccessibilityFocusState<Bool>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
@@ -33,7 +56,7 @@ private struct PlaceCardSummary: View {
                         .foregroundStyle(.theme(.textPrimary))
                         .lineLimit(2)
 
-                    if place.displayName != place.name {
+                    if place.displayName != place.name, !isCompact {
                         Text(place.name)
                             .font(.caption2)
                             .foregroundStyle(.theme(.textSecondary))
@@ -49,12 +72,17 @@ private struct PlaceCardSummary: View {
                     Text("\(summary.visitCount) visits")
                         .font(.themeNumeral(.title3))
                         .foregroundStyle(.theme(.accent))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
 
-            PlaceCardFigures(heat: summary.heat, line: summary.detailLine())
+            if !isCompact {
+                PlaceCardFigures(heat: summary.heat, line: summary.detailLine())
+            }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityFocused(focus)
     }
 }
 

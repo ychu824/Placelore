@@ -12,7 +12,7 @@ struct TripDetailView: View {
     private var uniquePlaces: [Place] {
         var seen = Set<UUID>()
         var places: [Place] = []
-        for v in trip.visits {
+        for v in trip.liveVisits {
             if let p = v.place, !seen.contains(p.id) {
                 seen.insert(p.id)
                 places.append(p)
@@ -23,7 +23,7 @@ struct TripDetailView: View {
 
     private var visitsByDay: [(date: Date, visits: [Visit])] {
         let cal = Calendar.current
-        let grouped = Dictionary(grouping: trip.visits) { cal.startOfDay(for: $0.arrivalDate) }
+        let grouped = Dictionary(grouping: trip.liveVisits) { cal.startOfDay(for: $0.arrivalDate) }
         return grouped
             .sorted { $0.key < $1.key }
             .map { (date: $0.key, visits: $0.value.sorted { $0.arrivalDate < $1.arrivalDate }) }
@@ -47,7 +47,7 @@ struct TripDetailView: View {
 
                 HStack(spacing: 16) {
                     Label("\(trip.dayCount) days", systemImage: "calendar")
-                    Label("\(trip.uniquePlaceCount) places", systemImage: "mappin")
+                    Label("\(uniquePlaces.count) places", systemImage: "mappin")
                     Label("\(trip.photoCount) photos", systemImage: "photo")
                 }
                 .font(.footnote)
