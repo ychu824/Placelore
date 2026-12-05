@@ -72,10 +72,10 @@ struct JournalPhotoFeed: View {
             PhotoFeedViewer(item: item, pendingPlaceID: $pendingPlaceID)
         }
         .navigationDestination(item: $pendingPlaceID) { placeID in
-            if let place = modelContext.model(for: placeID) as? Place {
+            if let place = modelContext.liveModel(Place.self, for: placeID) {
                 PlaceDetailView(place: place)
             } else {
-                Text("Place unavailable")
+                ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
             }
         }
     }

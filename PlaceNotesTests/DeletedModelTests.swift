@@ -105,6 +105,23 @@ final class DeletedModelTests: XCTestCase {
         XCTAssertTrue(viewModel.isEmpty)
     }
 
+    /// `model(for:)` hands out an instance for an identifier that is gone,
+    /// and the first attribute read of it traps.
+    func testADeletedModelIsNotFoundByItsIdentifier() throws {
+        let context = container.mainContext
+        let cafe = Place(name: "Cafe", latitude: 37.77, longitude: -122.42)
+        context.insert(cafe)
+        try context.save()
+        let id = cafe.persistentModelID
+        XCTAssertEqual(context.liveModel(Place.self, for: id)?.name, "Cafe")
+
+        context.delete(cafe)
+        XCTAssertNil(context.liveModel(Place.self, for: id), "deleted, not saved yet")
+        try context.save()
+
+        XCTAssertNil(context.liveModel(Place.self, for: id))
+    }
+
     /// Runs last: without the guard this one does not fail, it traps.
     func testZAStayThatWasDeletedHasNoEntries() throws {
         let stay = makeStay(hoursBeforeNoon: 2)

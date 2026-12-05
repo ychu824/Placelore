@@ -59,7 +59,7 @@ struct PhotoFeedViewer: View {
     }
 
     private var exportItem: PhotoLibraryExporter.Item {
-        let entries = (modelContext.model(for: item.entryID) as? JournalEntry).map { [$0] } ?? []
+        let entries = modelContext.liveModel(JournalEntry.self, for: item.entryID).map { [$0] } ?? []
         return PhotoLibraryExporter.item(for: item.filename, in: entries)
     }
 }

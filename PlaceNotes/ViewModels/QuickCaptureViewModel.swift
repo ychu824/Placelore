@@ -203,8 +203,8 @@ final class QuickCaptureViewModel: ObservableObject {
             let placeID = pending.placeID
             let visitID = pending.visitID
             await MainActor.run {
-                guard let place = self.context.model(for: placeID) as? Place,
-                      let visit = self.context.model(for: visitID) as? Visit else {
+                guard let place = self.context.liveModel(Place.self, for: placeID),
+                      let visit = self.context.liveModel(Visit.self, for: visitID) else {
                     logger.error("Known-place capture: refetch failed for \(String(describing: placeID))")
                     self.pendingKnownPlace = nil
                     self.state = .error(String(localized: "Couldn't attach photo to current place."))

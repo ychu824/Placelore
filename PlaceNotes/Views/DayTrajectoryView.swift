@@ -131,7 +131,9 @@ struct DayTrajectoryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarScrim()
         .sheet(item: $selectedPlace) { place in
-            PlaceDetailSheet(place: place)
+            // The day's places and stays are held since the last load: a
+            // place deleted from the sheet must not stay among them.
+            PlaceDetailSheet(place: place, onDelete: { reloadData() })
                 .presentationDetents([.medium, .large])
         }
         .task(id: day) {
