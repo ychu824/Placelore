@@ -259,6 +259,58 @@ final class MapClusteringTests: XCTestCase {
         XCTAssertEqual(drawn(coords, around: blocks), Array(coords.indices))
     }
 
+    func testWhileAPlaceIsInSightTheCameraStays() {
+        let view = region(latDelta: 0.2, lonDelta: 0.2, center: c(37.77, -122.42))
+
+        XCTAssertNil(MapClustering.regionBringingIntoSight([c(35.68, 139.69), c(37.80, -122.40)], from: view))
+        XCTAssertNil(MapClustering.regionBringingIntoSight([], from: view), "no place to go to")
+    }
+
+    func testTheCameraGoesToThePlacesNearestTheView() throws {
+        let view = region(latDelta: 0.02, lonDelta: 0.02, center: c(37.77, -122.42))
+        let tokyo = c(35.68, 139.69)
+        let oakland = c(37.80, -122.27)
+
+        let moved = try XCTUnwrap(MapClustering.regionBringingIntoSight([tokyo, oakland], from: view))
+
+        XCTAssertTrue(MapClustering.isAnyVisible([oakland], in: moved))
+        XCTAssertFalse(MapClustering.isAnyVisible([tokyo], in: moved))
+    }
+
+    func testTheNearestPlaceIsMeasuredAcrossTheAntimeridian() throws {
+        let view = region(latDelta: 0.02, lonDelta: 0.02, center: c(-17.0, 179.9))
+        let farWest = c(-17.0, 170.0)
+        let justAcross = c(-17.0, -179.8)
+
+        let moved = try XCTUnwrap(MapClustering.regionBringingIntoSight([farWest, justAcross], from: view))
+
+        XCTAssertTrue(MapClustering.isAnyVisible([justAcross], in: moved))
+        XCTAssertFalse(MapClustering.isAnyVisible([farWest], in: moved))
+    }
+
+    func testAPlaceInsideTheViewIsInSight() {
+        let view = region(latDelta: 0.2, lonDelta: 0.2, center: c(37.77, -122.42))
+
+        XCTAssertTrue(MapClustering.isAnyVisible([c(35.68, 139.69), c(37.80, -122.40)], in: view))
+        XCTAssertTrue(MapClustering.isAnyVisible([c(37.86, -122.33)], in: view), "near a corner")
+    }
+
+    func testPlacesOutsideTheViewAreNotInSight() {
+        let view = region(latDelta: 0.2, lonDelta: 0.2, center: c(37.77, -122.42))
+
+        XCTAssertFalse(MapClustering.isAnyVisible([c(35.68, 139.69)], in: view))
+        XCTAssertFalse(MapClustering.isAnyVisible([c(37.77, -122.30)], in: view), "east of it, at its latitude")
+        XCTAssertFalse(MapClustering.isAnyVisible([c(37.90, -122.42)], in: view), "north of it, at its longitude")
+        XCTAssertFalse(MapClustering.isAnyVisible([], in: view))
+    }
+
+    func testAViewAtTheAntimeridianSeesWhatLiesJustAcrossIt() {
+        let view = region(latDelta: 1, lonDelta: 2, center: c(0, 179.5))
+
+        XCTAssertTrue(MapClustering.isAnyVisible([c(0.2, -179.8)], in: view))
+        XCTAssertFalse(MapClustering.isAnyVisible([c(0.2, -178)], in: view))
+    }
+
     func testPastThatTheNearestToTheViewAreDrawnInTheirOrder() {
         let tokyo = c(35.68, 139.76)
         let oakland = c(37.80, -122.27)

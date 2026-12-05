@@ -19,6 +19,11 @@ final class PlacesViewModel: ObservableObject {
     /// A place, a stay or an entry that the last refresh read has changed
     /// since.
     @Published private(set) var isOutOfDate = false
+    /// Why the last refresh found no place for the map, by the range and
+    /// the filters it was made with: what is said goes with the pins, and
+    /// not with a choice the map has not read for yet. Nil before the
+    /// first refresh, when the map is not known to be empty.
+    @Published private(set) var emptiness: MapEmptiness?
 
     private static let logger = Logger(subsystem: "dev.placelore.app", category: "PlacesViewModel")
 
@@ -27,6 +32,10 @@ final class PlacesViewModel: ObservableObject {
     private var refreshCount = 0
     private var countsAtRefresh: StoreCounts?
     private var readAt: Date?
+
+    /// The filters of the last refresh: ones changed while the map was
+    /// behind the list are new to it when it comes back.
+    private(set) var readFilters: PlaceFilters?
 
     var minStayMinutes: Int { settings.minStayMinutes }
 
@@ -61,7 +70,15 @@ final class PlacesViewModel: ObservableObject {
                 minStayMinutes: minStayMinutes,
                 now: now
             )
-            return (monthly: monthly, onMap: onMap)
+            // Asked of an empty map alone, and it stops at the first place.
+            let hasPlacesOfAnyTime = !onMap.isEmpty || (range != .allTime && MapPlaces.hasPlaceOfAnyTime(
+                places,
+                monthly: monthly,
+                filters: filters,
+                minStayMinutes: minStayMinutes,
+                now: now
+            ))
+            return (monthly: monthly, onMap: onMap, hasPlacesOfAnyTime: hasPlacesOfAnyTime)
         } onChange: { [weak self] in
             // Called before the change is made, and once.
             Task { @MainActor in
@@ -70,6 +87,13 @@ final class PlacesViewModel: ObservableObject {
         }
         monthlyPlaces = read.monthly
         mapRankings = read.onMap
+        emptiness = MapEmptiness.reason(
+            placesOnMap: read.onMap.count,
+            hasPlacesOfAnyTime: read.hasPlacesOfAnyTime,
+            filters: filters,
+            range: range
+        )
+        readFilters = filters
         isOutOfDate = false
         countsAtRefresh = Self.counts(in: context)
         readAt = now

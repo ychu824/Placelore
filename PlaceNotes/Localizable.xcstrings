@@ -2099,6 +2099,26 @@
         }
       }
     },
+    "No Places in the Past 30 Days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 30 天没有地点"
+          }
+        }
+      }
+    },
+    "No Places in the Past Year" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 1 年没有地点"
+          }
+        }
+      }
+    },
     "No Places Yet" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3404,6 +3424,26 @@
         }
       }
     },
+    "No Matching Places in the Past 30 Days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 30 天没有符合的地点"
+          }
+        }
+      }
+    },
+    "No Matching Places in the Past Year" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 1 年没有符合的地点"
+          }
+        }
+      }
+    },
     "No place matches the filters that are on." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3420,6 +3460,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你停留过或拍过照的地点会列在这里。"
+          }
+        }
+      }
+    },
+    "Places you stay at or take a photo at are shown here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你停留过或拍过照的地点会显示在这里。"
           }
         }
       }
@@ -3579,6 +3629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭地点卡片"
+          }
+        }
+      }
+    },
+    "Show all time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示全部时间"
           }
         }
       }

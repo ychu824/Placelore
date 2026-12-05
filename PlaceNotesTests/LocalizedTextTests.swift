@@ -141,6 +141,29 @@ final class LocalizedTextTests: XCTestCase {
         XCTAssertEqual(names, ["近 30 天", "近 1 年", "全部时间"])
     }
 
+    func testAnEmptyMapIsExplainedInChinese() throws {
+        let zh = try bundle("zh-Hans")
+        func said(_ key: String) -> String { zh.localizedString(forKey: key, value: nil, table: nil) }
+        XCTAssertEqual(MapEmptiness.allCases.map { said($0.title.key) }, [
+            "没有符合的地点",
+            "近 30 天没有符合的地点",
+            "近 1 年没有符合的地点",
+            "近 30 天没有地点",
+            "近 1 年没有地点",
+            "还没有地点",
+        ])
+        XCTAssertEqual(MapEmptiness.allCases.map { $0.detail.map { said($0.key) } }, [
+            "没有地点符合当前的筛选条件。",
+            nil,
+            nil,
+            nil,
+            nil,
+            "你停留过或拍过照的地点会显示在这里。",
+        ])
+        XCTAssertEqual(said(MapEmptiness.Remedy.showAllTime.title.key), "显示全部时间")
+        XCTAssertEqual(said(MapEmptiness.Remedy.clearFilters.title.key), "清除筛选")
+    }
+
     func testShellAndCaptureTextIsTranslated() throws {
         let expected: [(String, String)] = [
             ("Tracking Disabled", "追踪已关闭"),

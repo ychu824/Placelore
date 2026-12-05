@@ -314,6 +314,101 @@ final class PlacesViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isBehind(context, now: now))
     }
 
+    /// Not known to be empty yet: saying so would flash by.
+    func testBeforeTheFirstReadNothingIsSaidOfAnEmptyMap() {
+        XCTAssertNil(viewModel.emptiness)
+    }
+
+    func testAnEmptyRangeWithOlderPlacesSaysWhichRange() throws {
+        let old = try makePlace("Old", stayedDaysAgo: 500)
+
+        read([old])
+        XCTAssertEqual(viewModel.emptiness, .noneInMonth)
+
+        read([old], range: .year)
+        XCTAssertEqual(viewModel.emptiness, .noneInYear)
+
+        read([old], range: .allTime)
+        XCTAssertEqual(names, ["Old"])
+        XCTAssertNil(viewModel.emptiness)
+    }
+
+    /// Naming the range would say there are older places, and offer a
+    /// second empty map.
+    func testWithNoPlaceOfAnyTimeTheMapSaysThereAreNone() throws {
+        read([])
+        XCTAssertEqual(viewModel.emptiness, .noPlaces)
+
+        read([], range: .year)
+        XCTAssertEqual(viewModel.emptiness, .noPlaces)
+
+        read([], range: .allTime)
+        XCTAssertEqual(viewModel.emptiness, .noPlaces)
+    }
+
+    /// The list shows them under the same filters.
+    func testFiltersThatOnlyOlderPlacesMatchSayTheRange() throws {
+        let recent = try makePlace("Recent", stayedDaysAgo: 3)
+        let tower = try makePlace("Tower", stayedDaysAgo: 250)
+        tower.city = "Tokyo"
+        let tokyo = PlaceFilters(city: "Tokyo")
+
+        read([recent, tower], filters: tokyo)
+        XCTAssertEqual(names, [])
+        XCTAssertEqual(viewModel.emptiness, .noMatchInMonth)
+
+        read([recent, tower], filters: tokyo, range: .allTime)
+        XCTAssertEqual(names, ["Tower"])
+        XCTAssertNil(viewModel.emptiness)
+    }
+
+    func testFiltersThatNoPlaceOfAnyTimeMatchesSaySo() throws {
+        let recent = try makePlace("Recent", stayedDaysAgo: 3)
+
+        read([recent], filters: PlaceFilters(category: "Park"))
+
+        XCTAssertEqual(names, [])
+        XCTAssertEqual(viewModel.emptiness, .noMatch)
+    }
+
+    /// What is said is of the places as they were read, like the pins.
+    /// The map keeps the frequent place of an identifier, whatever the
+    /// filters say of it, and so does what is said of any time.
+    func testOfTwoPlacesWithOneIdentifierTheFrequentOneIsAskedFirst() throws {
+        let old = try makePlace("Old", stayedDaysAgo: 200)
+        let home = try makePlace("Home", stayedDaysAgo: 1)
+        old.id = home.id
+        old.category = "Park"
+        home.category = "Museum"
+
+        read([old, home], filters: PlaceFilters(category: "Park"))
+
+        XCTAssertEqual(names, [])
+        XCTAssertEqual(viewModel.emptiness, .noMatch)
+    }
+
+    func testTheFiltersOfTheLastReadAreKept() throws {
+        XCTAssertNil(viewModel.readFilters)
+        let park = PlaceFilters(category: "Park")
+
+        read([], filters: park)
+        XCTAssertEqual(viewModel.readFilters, park)
+
+        read([])
+        XCTAssertEqual(viewModel.readFilters, PlaceFilters())
+    }
+
+    func testAReadWithAPlaceTakesBackWhatWasSaid() throws {
+        let old = try makePlace("Old", stayedDaysAgo: 200)
+        read([old])
+        XCTAssertEqual(viewModel.emptiness, .noneInMonth)
+
+        read([old], range: .year)
+
+        XCTAssertEqual(names, ["Old"])
+        XCTAssertNil(viewModel.emptiness)
+    }
+
     func testBeforeAnyRefreshTheMapIsBehind() {
         XCTAssertTrue(viewModel.isBehind(context, now: now))
     }

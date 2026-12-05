@@ -30,9 +30,9 @@ struct MapFoot<Controls: View, Rest: View>: View {
         self.rest = rest()
     }
 
-    /// The card has the height the map leaves it. Past this size it does not
-    /// fit over the map of a small phone, and the round buttons above it
-    /// grow into what the map shows.
+    /// The card, or what the foot holds without one, has the height the map
+    /// leaves it. Past this size it does not fit over the map of a small
+    /// phone, and the round buttons above it grow into what the map shows.
     private static var largestCardText: DynamicTypeSize { .accessibility2 }
 
     var body: some View {
@@ -60,6 +60,7 @@ struct MapFoot<Controls: View, Rest: View>: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             } else {
                 rest
+                    .dynamicTypeSize(...Self.largestCardText)
             }
         }
         .padding(.horizontal, Theme.Spacing.cardGap)

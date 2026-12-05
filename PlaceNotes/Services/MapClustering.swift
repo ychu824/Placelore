@@ -164,6 +164,28 @@ enum MapClustering {
         return nearest.sorted().map { elements[$0] }
     }
 
+    /// Where the camera goes when none of these places is in view: around
+    /// the one nearest to it, so that what lies just outside comes in and
+    /// not the far side of the list.
+    static func regionBringingIntoSight(_ coordinates: [CLLocationCoordinate2D], from view: MKCoordinateRegion) -> MKCoordinateRegion? {
+        guard !isAnyVisible(coordinates, in: view) else { return nil }
+        let center = view.center
+        let eastScale = cos(center.latitude * .pi / 180)
+        func squaredDistance(_ place: CLLocationCoordinate2D) -> Double {
+            let north = place.latitude - center.latitude
+            let east = wrapped(place.longitude - center.longitude) * eastScale
+            return north * north + east * east
+        }
+        return overviewRegion(for: coordinates.sorted { squaredDistance($0) < squaredDistance($1) })
+    }
+
+    static func isAnyVisible(_ coordinates: [CLLocationCoordinate2D], in region: MKCoordinateRegion) -> Bool {
+        coordinates.contains { place in
+            abs(place.latitude - region.center.latitude) <= region.span.latitudeDelta / 2
+                && abs(wrapped(place.longitude - region.center.longitude)) <= region.span.longitudeDelta / 2
+        }
+    }
+
     /// Two elements with one key must not both become annotations; the first
     /// stays, in its place.
     static func unique<Element, Key: Hashable>(_ elements: [Element], by key: (Element) -> Key) -> [Element] {

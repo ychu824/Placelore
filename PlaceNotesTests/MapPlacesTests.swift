@@ -60,6 +60,14 @@ final class MapPlacesTests: XCTestCase {
         return entry
     }
 
+    private func hasPlaceOfAnyTime(
+        _ places: [Place],
+        monthly: [PlaceRanking] = [],
+        filters: PlaceFilters = PlaceFilters()
+    ) -> Bool {
+        MapPlaces.hasPlaceOfAnyTime(places, monthly: monthly, filters: filters, minStayMinutes: minStay, now: now)
+    }
+
     /// The first moment of the day a range begins on.
     private func firstDay(of range: MapTimeRange) throws -> Date {
         Calendar.current.startOfDay(for: try XCTUnwrap(range.start(before: now)))
@@ -67,6 +75,105 @@ final class MapPlacesTests: XCTestCase {
 
     private func names(_ rankings: [PlaceRanking]) -> [String] {
         rankings.map(\.place.name)
+    }
+
+    func testAnOldStayLongEnoughToListIsAPlaceOfAnyTime() {
+        let old = makePlace("Old", visitedDaysAgo: 900)
+
+        XCTAssertTrue(hasPlaceOfAnyTime([old]))
+    }
+
+    func testAnOldEntryIsAPlaceOfAnyTime() {
+        let noted = makePlace("Noted", visitedDaysAgo: nil)
+        addEntry(to: noted, datedDaysAgo: 900)
+
+        XCTAssertTrue(hasPlaceOfAnyTime([noted]))
+    }
+
+    func testAStayTooShortToListAndLongAgoIsNoPlaceOfAnyTime() {
+        let passedBy = makePlace("Passed by", visitedDaysAgo: 200, minutes: 3)
+        let unvisited = makePlace("Unvisited", visitedDaysAgo: nil)
+
+        XCTAssertFalse(hasPlaceOfAnyTime([passedBy, unvisited]))
+        XCTAssertFalse(hasPlaceOfAnyTime([]))
+    }
+
+    func testThePlacesOfAnyTimeAreNarrowedByTheFilters() {
+        let cafe = makePlace("Cafe", visitedDaysAgo: 200, category: "Café", city: "Tokyo")
+
+        XCTAssertTrue(hasPlaceOfAnyTime([cafe], filters: PlaceFilters(category: "Café")))
+        XCTAssertTrue(hasPlaceOfAnyTime([cafe], filters: PlaceFilters(city: "Tokyo")))
+        XCTAssertFalse(hasPlaceOfAnyTime([cafe], filters: PlaceFilters(category: "Park")))
+        XCTAssertFalse(hasPlaceOfAnyTime([cafe], filters: PlaceFilters(category: "Café", city: "Osaka")))
+    }
+
+    /// The map keeps the first of two places with one identifier, whatever
+    /// the filters say of it.
+    func testOfTwoPlacesWithOneIdentifierTheFirstIsThePlaceOfAnyTime() {
+        let first = makePlace("First", visitedDaysAgo: 200, category: "Museum")
+        let second = makePlace("Second", visitedDaysAgo: 200, category: "Park")
+        second.id = first.id
+        let park = PlaceFilters(category: "Park")
+
+        XCTAssertEqual(names(rankings([first, second], filters: park, range: .allTime)), [])
+        XCTAssertFalse(hasPlaceOfAnyTime([first, second], filters: park))
+    }
+
+    func testAFrequentPlaceKeepsItsIdentifierFromAnOlderOne() {
+        let home = makePlace("Home", visitedDaysAgo: 1, category: "Museum")
+        let old = makePlace("Old", visitedDaysAgo: 200, category: "Park")
+        old.id = home.id
+        let monthly = [PlaceRanking(place: home, qualifiedStays: 7, totalMinutes: 420)]
+        let park = PlaceFilters(category: "Park")
+
+        XCTAssertEqual(names(rankings([old, home], monthly: monthly, filters: park, range: .allTime)), [])
+        XCTAssertFalse(hasPlaceOfAnyTime([old, home], monthly: monthly, filters: park))
+        XCTAssertTrue(hasPlaceOfAnyTime([old, home], monthly: monthly), "the frequent one, unfiltered")
+    }
+
+    func testOfTwoFrequentPlacesWithOneIdentifierTheFirstCounts() {
+        let first = makePlace("First", visitedDaysAgo: 1, category: "Museum")
+        let second = makePlace("Second", visitedDaysAgo: 1, category: "Park")
+        second.id = first.id
+        let monthly = [
+            PlaceRanking(place: first, qualifiedStays: 7, totalMinutes: 420),
+            PlaceRanking(place: second, qualifiedStays: 3, totalMinutes: 180),
+        ]
+        let park = PlaceFilters(category: "Park")
+
+        XCTAssertEqual(names(rankings([first, second], monthly: monthly, filters: park, range: .allTime)), [])
+        XCTAssertFalse(hasPlaceOfAnyTime([first, second], monthly: monthly, filters: park))
+    }
+
+    func testAPlaceBeingDeletedIsNoPlaceOfAnyTime() throws {
+        let old = makePlace("Old", visitedDaysAgo: 200)
+        try container.mainContext.save()
+        container.mainContext.delete(old)
+
+        XCTAssertFalse(hasPlaceOfAnyTime([old]))
+    }
+
+    /// The card's button leads to the all-time map: what is said of any
+    /// time has to be what that map then shows.
+    func testWhereARangeIsEmptyAnyTimeAgreesWithTheAllTimeMap() {
+        let long = makePlace("Long", visitedDaysAgo: 500, category: "Park")
+        let short = makePlace("Short", visitedDaysAgo: 500, minutes: 3, category: "Café")
+        let noted = makePlace("Noted", visitedDaysAgo: nil, category: "Museum")
+        addEntry(to: noted, datedDaysAgo: 400)
+        let unvisited = makePlace("Unvisited", visitedDaysAgo: nil, category: "Bar")
+
+        for category in ["Park", "Café", "Museum", "Bar", nil] {
+            let filters = PlaceFilters(category: category)
+            for places in [[long, short, noted, unvisited], [short, unvisited], [noted], []] {
+                let about = "\(category ?? "no filter"), \(places.map(\.name))"
+                XCTAssertEqual(names(rankings(places, filters: filters, range: .year)), [], about)
+                XCTAssertEqual(
+                    hasPlaceOfAnyTime(places, filters: filters),
+                    !rankings(places, filters: filters, range: .allTime).isEmpty,
+                    about
+                )
+            }
+        }
     }
 
     func testAFrequentPlaceKeepsItsFigures() throws {

@@ -29,10 +29,11 @@ struct PlacesView: View {
                         isSearching: shell.isSearching
                     )
                 )
-                .environment(\.clearPlaceFilters) { shell.filters = PlaceFilters() }
                 .keptAlive(shown: shell.mode == .list)
                 .zIndex(shell.mode == .list ? 1 : 0)
         }
+        .environment(\.clearPlaceFilters) { shell.filters = PlaceFilters() }
+        .environment(\.showAllTimeOnMap) { shell.mapRange = .allTime }
         .navigationTitle(Text("tab.places"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
