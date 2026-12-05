@@ -38,8 +38,8 @@ final class OrphanedEntriesTests: XCTestCase {
         super.tearDown()
     }
 
-    private var isMarkedAsSwept: Bool {
-        defaults.bool(forKey: OrphanedEntries.sweptKey)
+    private func isMarkedAsSwept(_ container: ModelContainer) -> Bool {
+        defaults.bool(forKey: OrphanedEntries.sweptKey(for: container))
     }
 
     private func makePlace(in context: ModelContext? = nil) -> Place {
@@ -83,12 +83,31 @@ final class OrphanedEntriesTests: XCTestCase {
 
     /// A store on disk, removed once the test and its containers are done.
     private func makeStoreURL() throws -> URL {
+        try makeStoreFolder().appendingPathComponent("places.store")
+    }
+
+    private func makeStoreFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock {
             try? FileManager.default.removeItem(at: folder)
         }
-        return folder.appendingPathComponent("places.store")
+        return folder
+    }
+
+    /// The app's two stores: one folder, and a file each for the debug and
+    /// the release build. Each is given its entry with no place as it is
+    /// opened: on iOS 17 an insert into a store does not save once a later
+    /// store has been opened (seen on 17.2).
+    private func openDebugAndReleaseStores() throws -> (debug: ModelContainer, release: ModelContainer) {
+        let folder = try makeStoreFolder()
+        func open(_ name: String) throws -> ModelContainer {
+            let store = try openStore(at: folder.appendingPathComponent(name))
+            makeEntry("Ghost", in: store.mainContext)
+            try store.mainContext.save()
+            return store
+        }
+        return (try open("debug.store"), try open("release.store"))
     }
 
     private func openStore(at url: URL, allowsSave: Bool = true) throws -> ModelContainer {
@@ -187,7 +206,7 @@ final class OrphanedEntriesTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: PhotoStorage.fileURL(for: filename).path))
 
         PhotoStorage.deleteImage(filename: filename)
-        defaults.removeObject(forKey: OrphanedEntries.sweptKey)
+        defaults.removeObject(forKey: OrphanedEntries.sweptKey(for: container))
         OrphanedEntries.sweepOnce(in: container, defaults: defaults)
 
         XCTAssertEqual(try savedTitles(), [])
@@ -202,7 +221,7 @@ final class OrphanedEntriesTests: XCTestCase {
 
         XCTAssertEqual(try savedTitles(), ["Ghost"])
         XCTAssertFalse(context.hasChanges)
-        XCTAssertFalse(isMarkedAsSwept)
+        XCTAssertFalse(isMarkedAsSwept(container))
     }
 
     // MARK: once
@@ -215,7 +234,7 @@ final class OrphanedEntriesTests: XCTestCase {
 
         XCTAssertEqual(try savedTitles(), [])
         XCTAssertEqual(try stored().map(\.title), [], "the context the app reads from sees it too")
-        XCTAssertTrue(isMarkedAsSwept)
+        XCTAssertTrue(isMarkedAsSwept(container))
 
         makeEntry("Later")
         try context.save()
@@ -224,13 +243,82 @@ final class OrphanedEntriesTests: XCTestCase {
         XCTAssertEqual(try savedTitles(), ["Later"])
     }
 
+    func testASweepOfOneStoreLeavesTheOtherItsTurn() throws {
+        let stores = try openDebugAndReleaseStores()
+        XCTAssertEqual(try savedTitles(in: stores.debug), ["Ghost"])
+        XCTAssertEqual(try savedTitles(in: stores.release), ["Ghost"])
+
+        OrphanedEntries.sweepOnce(in: stores.debug, defaults: defaults, photosOnDisk: { [] })
+
+        XCTAssertEqual(try savedTitles(in: stores.debug), [])
+        XCTAssertEqual(try savedTitles(in: stores.release), ["Ghost"])
+
+        OrphanedEntries.sweepOnce(in: stores.release, defaults: defaults, photosOnDisk: { [] })
+
+        XCTAssertEqual(try savedTitles(in: stores.release), [])
+    }
+
+    func testAStoreOpenedAgainHasHadItsTurn() throws {
+        let url = try makeStoreFolder().appendingPathComponent("release.store")
+        do {
+            let first = try openStore(at: url)
+            OrphanedEntries.sweepOnce(in: first, defaults: defaults, photosOnDisk: { [] })
+        }
+
+        let second = try openStore(at: url)
+        makeEntry("Later", in: second.mainContext)
+        try second.mainContext.save()
+        OrphanedEntries.sweepOnce(in: second, defaults: defaults, photosOnDisk: { [] })
+
+        XCTAssertEqual(try savedTitles(in: second), ["Later"])
+    }
+
+    /// After a restore to another device the app's folder has another
+    /// path, and the defaults have come along.
+    func testAStoreOfTheSameNameInAnotherFolderHasHadItsTurn() throws {
+        do {
+            let first = try openStore(at: try makeStoreFolder().appendingPathComponent("release.store"))
+            OrphanedEntries.sweepOnce(in: first, defaults: defaults, photosOnDisk: { [] })
+        }
+
+        let restored = try openStore(at: try makeStoreFolder().appendingPathComponent("release.store"))
+        makeEntry("Later", in: restored.mainContext)
+        try restored.mainContext.save()
+        OrphanedEntries.sweepOnce(in: restored, defaults: defaults, photosOnDisk: { [] })
+
+        XCTAssertEqual(try savedTitles(in: restored), ["Later"])
+    }
+
+    /// The repair runs first at every launch, on the same store.
+    func testTheRepairHavingRunIsNotTheSweepsTurn() throws {
+        makeEntry("Ghost")
+        try context.save()
+        EntryFiling.repairOnce(in: context, defaults: defaults)
+
+        OrphanedEntries.sweepOnce(in: container, defaults: defaults, photosOnDisk: { [] })
+
+        XCTAssertEqual(try savedTitles(), [])
+    }
+
+    /// Builds before the mark named its store left one that stood for
+    /// whichever store was swept first.
+    func testAMarkThatNamesNoStoreIsNotThisStoresTurn() throws {
+        defaults.set(true, forKey: "orphanedEntriesSwept")
+        makeEntry("Ghost")
+        try context.save()
+
+        OrphanedEntries.sweepOnce(in: container, defaults: defaults, photosOnDisk: { [] })
+
+        XCTAssertEqual(try savedTitles(), [])
+    }
+
     func testAStoreWithNothingToTakeIsDoneWithTheSweepToo() throws {
         makeEntry("Filed", at: makePlace())
         try context.save()
 
         OrphanedEntries.sweepOnce(in: container, defaults: defaults, photosOnDisk: { [] })
 
-        XCTAssertTrue(isMarkedAsSwept)
+        XCTAssertTrue(isMarkedAsSwept(container))
         XCTAssertEqual(try savedTitles(), ["Filed"])
     }
 
@@ -305,7 +393,7 @@ final class OrphanedEntriesTests: XCTestCase {
 
             OrphanedEntries.sweepOnce(in: readOnly, defaults: defaults, photosOnDisk: { [] })
 
-            XCTAssertFalse(isMarkedAsSwept)
+            XCTAssertFalse(isMarkedAsSwept(readOnly))
             XCTAssertFalse(readOnly.mainContext.hasChanges)
             XCTAssertEqual(try readOnly.mainContext.fetch(FetchDescriptor<JournalEntry>()).map(\.title), ["Ghost"])
         }
@@ -313,7 +401,7 @@ final class OrphanedEntriesTests: XCTestCase {
         let writable = try openStore(at: url)
         OrphanedEntries.sweepOnce(in: writable, defaults: defaults, photosOnDisk: { [] })
 
-        XCTAssertTrue(isMarkedAsSwept)
+        XCTAssertTrue(isMarkedAsSwept(writable))
         XCTAssertEqual(try savedTitles(in: writable), [])
     }
 }

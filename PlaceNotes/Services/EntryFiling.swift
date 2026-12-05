@@ -9,7 +9,9 @@ import os
 enum EntryFiling {
     private static let logger = Logger(subsystem: "dev.placelore.app", category: "EntryFiling")
 
-    static let repairedKey = "entriesRefiledWithStays"
+    static func repairedKey(for container: ModelContainer) -> String {
+        StoreMark.key("entriesRefiledWithStays", for: container)
+    }
 
     /// Files every entry that is tied to a stay at the stay's place.
     /// Returns how many were moved.
@@ -34,10 +36,11 @@ enum EntryFiling {
     /// enough. A failed run is tried again at the next launch.
     @MainActor
     static func repairOnce(in context: ModelContext, defaults: UserDefaults = .standard) {
-        guard !defaults.bool(forKey: repairedKey) else { return }
+        let key = repairedKey(for: context.container)
+        guard !defaults.bool(forKey: key) else { return }
         do {
             let moved = try refileWithStays(in: context)
-            defaults.set(true, forKey: repairedKey)
+            defaults.set(true, forKey: key)
             logger.notice("Entries refiled with their stays: \(moved, privacy: .public)")
         } catch {
             logger.error("Refiling entries with their stays failed: \(error.localizedDescription, privacy: .public)")

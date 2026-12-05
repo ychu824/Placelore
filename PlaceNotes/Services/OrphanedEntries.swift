@@ -10,10 +10,16 @@ import os
 ///
 /// An entry that a deleted stay left behind is still filed at its place.
 /// It is not one of these, and is not touched.
+///
+/// Nothing makes an entry without a place on purpose. A feature that does
+/// has to end this sweep first: it runs again for a store whose mark is
+/// lost or renamed, and would take those entries.
 enum OrphanedEntries {
     private static let logger = Logger(subsystem: "dev.placelore.app", category: "OrphanedEntries")
 
-    static let sweptKey = "orphanedEntriesSwept"
+    static func sweptKey(for container: ModelContainer) -> String {
+        StoreMark.key("orphanedEntriesSwept", for: container)
+    }
 
     struct Outcome: Equatable {
         var deleted = 0
@@ -58,7 +64,8 @@ enum OrphanedEntries {
         defaults: UserDefaults = .standard,
         photosOnDisk: () throws -> Set<String> = PhotoStorage.storedFilenames
     ) {
-        guard !defaults.bool(forKey: sweptKey) else { return }
+        let key = sweptKey(for: container)
+        guard !defaults.bool(forKey: key) else { return }
         do {
             let onDisk = try photosOnDisk()
             // In a context of its own: when the save fails, the deletes go
@@ -66,7 +73,7 @@ enum OrphanedEntries {
             // its next save, and taking them back there ends the process
             // on iOS 17 (seen on 17.2).
             let outcome = try sweep(in: ModelContext(container), photoExists: onDisk.contains)
-            defaults.set(true, forKey: sweptKey)
+            defaults.set(true, forKey: key)
             logger.notice("Orphaned entries: \(outcome.deleted, privacy: .public) deleted, \(outcome.kept, privacy: .public) left")
         } catch {
             logger.error("Sweeping orphaned entries failed: \(error.localizedDescription, privacy: .public)")
