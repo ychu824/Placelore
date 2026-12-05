@@ -2,30 +2,22 @@ import SwiftUI
 
 /// The stay of an earlier year, on its day. Opens its place.
 struct OnThisDayCard: View {
-    let pick: OnThisDayPick
-    let onOpen: (Place) -> Void
+    let content: OnThisDayContent
+    let onOpen: () -> Void
 
     var body: some View {
-        // The delete of a stay draws its card again before the list has let
-        // go of it.
-        if pick.visit.isLive, let place = pick.visit.place, place.isLive {
-            Button {
-                onOpen(place)
-            } label: {
-                OnThisDayLabel(visit: pick.visit, place: place, yearsAgo: pick.yearsAgo)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens the place")
+        Button(action: onOpen) {
+            OnThisDayLabel(content: content)
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the place")
     }
 }
 
 private struct OnThisDayLabel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    let visit: Visit
-    let place: Place
-    let yearsAgo: Int
+    let content: OnThisDayContent
 
     private static let photoSide: CGFloat = 64
 
@@ -38,23 +30,24 @@ private struct OnThisDayLabel: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.cardGap))
         layout {
             VStack(alignment: .leading, spacing: 4) {
-                OnThisDayEyebrow(yearsAgo: yearsAgo)
-                Text(place.displayName)
+                OnThisDayEyebrow(yearsAgo: content.yearsAgo)
+                Text(content.placeName)
                     .font(.headline)
                     .foregroundStyle(.theme(.textPrimary))
                     .multilineTextAlignment(.leading)
                     .lineLimit(isStacked ? 3 : 2)
-                if let note = StayEntries.note(for: visit) {
-                    StayNoteLine(note: note)
+                if let note = content.note {
+                    StayNoteLine(note: note, textLines: 2)
                 } else {
-                    Text(OnThisDay.fallbackLine(for: visit))
+                    Text(content.fallbackLine)
                         .font(.caption)
                         .foregroundStyle(.theme(.textSecondary))
+                        .accessibilityLabel(content.spokenFallbackLine)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if let photo = StayEntries.firstPhoto(for: visit) {
+            if let photo = content.photo {
                 PhotoThumbnailView(filename: photo)
                     .frame(width: Self.photoSide, height: Self.photoSide)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))

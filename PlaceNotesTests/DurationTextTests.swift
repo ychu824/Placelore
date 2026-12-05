@@ -19,4 +19,21 @@ final class DurationTextTests: XCTestCase {
     func testNegativeMinutesReadAsZero() {
         XCTAssertEqual(DurationText.short(minutes: -5), "0m")
     }
+
+    /// "1h 12m" is read aloud letter by letter, or as meters.
+    func testTheSpokenFormSaysTheUnitsInWords() {
+        let american = Locale(identifier: "en_US")
+
+        XCTAssertEqual(DurationText.spoken(minutes: 72, locale: american), "1 hour, 12 minutes")
+        XCTAssertEqual(DurationText.spoken(minutes: 45, locale: american), "45 minutes")
+        XCTAssertEqual(DurationText.spoken(minutes: 120, locale: american), "2 hours")
+        XCTAssertEqual(DurationText.spoken(minutes: -5, locale: american), "0 minutes")
+    }
+
+    func testTheSpokenFormIsInThePersonsLanguage() {
+        let spoken = DurationText.spoken(minutes: 72, locale: Locale(identifier: "zh_Hans_CN"))
+
+        XCTAssertTrue(spoken.contains("小时"), spoken)
+        XCTAssertTrue(spoken.contains("分钟"), spoken)
+    }
 }

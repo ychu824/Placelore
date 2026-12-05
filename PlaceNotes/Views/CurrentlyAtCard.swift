@@ -217,10 +217,7 @@ enum CurrentlyAtFormatter {
 
     /// The same span in whole words, for VoiceOver.
     static func spokenElapsed(arrivalDate: Date, now: Date, locale: Locale = .current) -> String {
-        let minutes = max(0, Int(now.timeIntervalSince(arrivalDate)) / 60)
-        return Duration.seconds(minutes * 60).formatted(
-            .units(allowed: [.hours, .minutes], width: .wide).locale(locale)
-        )
+        DurationText.spoken(minutes: Int(now.timeIntervalSince(arrivalDate)) / 60, locale: locale)
     }
 
     /// An open stay older than this was never closed; it is not where the

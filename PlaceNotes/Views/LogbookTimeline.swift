@@ -110,10 +110,14 @@ struct LogbookTimeline: View {
                     }
                     .themeListRow()
                 }
-                if let onThisDay {
+                // Read here and not in the card: this is drawn again when
+                // the stay or what was written about it changes.
+                if let onThisDay, let content = OnThisDay.content(of: onThisDay) {
                     Section {
-                        OnThisDayCard(pick: onThisDay) { place in
-                            selectedPlace = place
+                        OnThisDayCard(content: content) {
+                            if let place = OnThisDay.place(of: onThisDay) {
+                                selectedPlace = place
+                            }
                         }
                         .listRowInsets(EdgeInsets())
                     }

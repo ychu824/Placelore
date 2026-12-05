@@ -116,6 +116,8 @@ struct StayNoteLine: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let note: StayNote
+    /// How many lines the text may take beside the count.
+    var textLines = 1
 
     var body: some View {
         // At the accessibility sizes the count leaves the text no room on
@@ -123,11 +125,12 @@ struct StayNoteLine: View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
         let layout = isStacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 4))
+            : AnyLayout(HStackLayout(alignment: textLines > 1 ? .lastTextBaseline : .center, spacing: 4))
         layout {
             if let line = note.firstLine {
                 Text(line)
-                    .lineLimit(isStacked ? 2 : 1)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(isStacked ? max(2, textLines) : textLines)
             }
             if note.photoCount > 0 {
                 if note.firstLine != nil, !isStacked {

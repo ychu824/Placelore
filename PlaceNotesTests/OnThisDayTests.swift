@@ -156,6 +156,57 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertNil(OnThisDay.pick(from: stays, on: today, calendar: calendar))
     }
 
+    /// A clock set wrong leaves stays in years to come.
+    func testAStayOfALaterYearIsNoPick() {
+        makeStay(at: date(2027, 12, 5))
+        makeStay(at: date(2028, 12, 5))
+
+        XCTAssertNil(pick())
+    }
+
+    /// In Cairo the clocks went forward at midnight on April 25, 2025: that
+    /// day began at one, a year less an hour before the same day of 2026.
+    func testADayThatBeganAnHourLateIsStillAYearBefore() throws {
+        var cairo = Calendar(identifier: .gregorian)
+        cairo.timeZone = TimeZone(identifier: "Africa/Cairo")!
+        func noon(_ year: Int) -> Date {
+            cairo.date(from: DateComponents(year: year, month: 4, day: 25, hour: 12))!
+        }
+        try XCTSkipUnless(
+            cairo.component(.hour, from: cairo.startOfDay(for: noon(2025))) == 1,
+            "this system's zone data has no change of clocks at that midnight"
+        )
+        let stay = makeStay(at: noon(2025))
+
+        XCTAssertEqual(pick(on: noon(2026), calendar: cairo), OnThisDayPick(visit: stay, yearsAgo: 1))
+        XCTAssertEqual(pick(on: noon(2027), calendar: cairo), OnThisDayPick(visit: stay, yearsAgo: 2))
+    }
+
+    /// A leap month has the number of the month it follows. 2025 had a
+    /// leap sixth month.
+    func testAStayOfALeapMonthIsNotSeenInTheMonthItRepeats() throws {
+        var chinese = Calendar(identifier: .chinese)
+        chinese.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        func tenthOfTheSixthMonth(year: Int, isLeap: Bool = false) -> Date {
+            var parts = DateComponents(era: 78, year: year, month: 6, day: 10, hour: 12)
+            parts.isLeapMonth = isLeap
+            return chinese.date(from: parts)!
+        }
+        let inTheLeapMonth = tenthOfTheSixthMonth(year: 42, isLeap: true)
+        let inTheMonth = tenthOfTheSixthMonth(year: 42)
+        let reference = tenthOfTheSixthMonth(year: 44)
+        let read = chinese.dateComponents([.month, .day, .isLeapMonth], from: inTheLeapMonth)
+        try XCTSkipUnless(
+            read.month == 6 && read.day == 10 && read.isLeapMonth == true && inTheLeapMonth > inTheMonth,
+            "this system's calendar has no leap sixth month in that year"
+        )
+        let ordinary = makeStay(at: inTheMonth)
+        makeStay(at: inTheLeapMonth)
+
+        // Seen, the leap month's stay would win: it is the more recent.
+        XCTAssertEqual(pick(on: reference, calendar: chinese), OnThisDayPick(visit: ordinary, yearsAgo: 2))
+    }
+
     func testAStayWithoutAPlaceIsNotPicked() {
         let stay = Visit(arrivalDate: date(2025, 12, 5), departureDate: date(2025, 12, 5, 13))
         container.mainContext.insert(stay)
@@ -216,6 +267,77 @@ final class OnThisDayTests: XCTestCase {
 
         XCTAssertTrue(line.hasPrefix("9:42"), line)
         XCTAssertTrue(line.hasSuffix("AM"), line)
+    }
+
+    // MARK: - Content
+
+    private func content(of stay: Visit, yearsAgo: Int = 1) throws -> OnThisDayContent? {
+        OnThisDay.content(
+            of: OnThisDayPick(visit: stay, yearsAgo: yearsAgo),
+            now: today,
+            locale: Locale(identifier: "en_US"),
+            timeZone: calendar.timeZone,
+            bundle: try bundle("en")
+        )
+    }
+
+    func testTheContentIsThePlaceTheWordsAndTheFirstPhoto() throws {
+        place.nickname = "The park by the lake"
+        let stay = makeStay(at: date(2023, 12, 5, 9, 42), minutes: 72)
+        makeEntry(body: "First run", photos: ["a.jpg", "b.jpg"], at: date(2023, 12, 5, 9, 50), tiedTo: stay)
+
+        let content = try XCTUnwrap(content(of: stay, yearsAgo: 3))
+
+        XCTAssertEqual(content.placeName, "The park by the lake")
+        XCTAssertEqual(content.yearsAgo, 3)
+        XCTAssertEqual(content.note, StayNote(firstLine: "First run", photoCount: 2))
+        XCTAssertEqual(content.photo, "a.jpg")
+    }
+
+    /// "9:42 AM · 1h 12m" is read aloud with its dot and its letters.
+    func testTheContentOfAStayNothingWasWrittenAboutSaysItsLengthInWords() throws {
+        let stay = makeStay(at: date(2025, 12, 5, 9, 42), minutes: 72)
+
+        let content = try XCTUnwrap(content(of: stay))
+
+        XCTAssertEqual(content.placeName, "Park")
+        XCTAssertNil(content.note)
+        XCTAssertNil(content.photo)
+        XCTAssertTrue(content.fallbackLine.hasPrefix("9:42"), content.fallbackLine)
+        XCTAssertTrue(content.fallbackLine.hasSuffix(" · 1h 12m"), content.fallbackLine)
+        XCTAssertTrue(content.spokenFallbackLine.hasPrefix("9:42"), content.spokenFallbackLine)
+        XCTAssertTrue(content.spokenFallbackLine.hasSuffix("AM, 1 hour, 12 minutes"), content.spokenFallbackLine)
+    }
+
+    func testTheContentOfAStayThatWasNeverClosedIsSpokenByItsTimeAlone() throws {
+        let stay = Visit(arrivalDate: date(2025, 12, 5, 9, 42), departureDate: nil, place: place)
+        place.visits.append(stay)
+
+        let content = try XCTUnwrap(content(of: stay))
+
+        XCTAssertTrue(content.spokenFallbackLine.hasPrefix("9:42"), content.spokenFallbackLine)
+        XCTAssertEqual(content.spokenFallbackLine, content.fallbackLine)
+    }
+
+    /// The card is drawn between the delete of its stay and the refresh
+    /// that lets go of it, and after the save too.
+    func testThereIsNoContentOnceTheStayIsDeleted() throws {
+        let stay = makeStay(at: date(2025, 12, 5))
+        try container.mainContext.save()
+
+        ModelDeletion.delete(stay, in: container.mainContext)
+        XCTAssertNil(try content(of: stay))
+
+        try container.mainContext.save()
+        XCTAssertNil(try content(of: stay))
+    }
+
+    func testThereIsNoContentOnceThePlaceIsDeleted() throws {
+        let stay = makeStay(at: date(2025, 12, 5))
+
+        container.mainContext.delete(place)
+
+        XCTAssertNil(try content(of: stay))
     }
 
     private func bundle(_ language: String) throws -> Bundle {

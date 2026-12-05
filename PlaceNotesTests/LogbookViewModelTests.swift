@@ -395,6 +395,7 @@ final class LogbookViewModelTests: XCTestCase {
         let lastYear = makeVisit(arrival: date(2025, 5, 26, 12), departure: date(2025, 5, 26, 13), place: home)
         let viewModel = LogbookViewModel()
         viewModel.refresh(places: [home], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+        XCTAssertNotNil(viewModel.onThisDay)
 
         ModelDeletion.delete(lastYear, in: container.mainContext)
 
@@ -407,6 +408,7 @@ final class LogbookViewModelTests: XCTestCase {
         makeVisit(arrival: date(2025, 5, 26, 12), departure: date(2025, 5, 26, 13), place: park)
         let viewModel = LogbookViewModel()
         viewModel.refresh(places: [park], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+        XCTAssertNotNil(viewModel.onThisDay)
 
         // The place alone: its stay is still there, and opens nothing.
         container.mainContext.delete(park)
