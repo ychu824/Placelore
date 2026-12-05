@@ -24,7 +24,6 @@ struct CSVFile: FileDocument {
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var places: [Place]
-    @Query private var customCategories: [CustomCategory]
     @Query private var feedbackRecords: [PredictionFeedback]
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var trackingViewModel: TrackingViewModel
@@ -46,6 +45,9 @@ struct SettingsView: View {
     @State private var isExporting = false
     @State private var showExportFailure = false
     @State private var journalPhotoCount: Int = 0
+    /// An entry can be all that is left: an earlier delete of its place left
+    /// it behind on iOS 17. "Delete All Data" stays available for it.
+    @State private var journalEntryCount: Int = 0
     @State private var showSaveAllPhotosConfirmation = false
     @StateObject private var photoSaveViewModel = PhotoLibrarySaveViewModel()
     #if DEBUG
@@ -227,7 +229,10 @@ struct SettingsView: View {
                         Spacer()
                     }
                 }
-                .disabled(places.isEmpty && visitCount == 0 && feedbackRecords.isEmpty && rawSampleCount == 0)
+                .disabled(
+                    places.isEmpty && visitCount == 0 && feedbackRecords.isEmpty
+                        && rawSampleCount == 0 && journalEntryCount == 0
+                )
             }
             .themeListRow()
 
@@ -382,6 +387,7 @@ struct SettingsView: View {
 
     private func refreshJournalPhotoCount() {
         let entries = (try? modelContext.fetch(FetchDescriptor<JournalEntry>())) ?? []
+        journalEntryCount = entries.count
         journalPhotoCount = PhotoLibraryExporter.savableItems(from: entries).count
     }
 
@@ -456,24 +462,8 @@ struct SettingsView: View {
     }
 
     private func clearAllData() {
-        let allVisits = (try? modelContext.fetch(FetchDescriptor<Visit>())) ?? []
-        for visit in allVisits {
-            modelContext.delete(visit)
-        }
-        for place in places {
-            modelContext.delete(place)
-        }
-        for category in customCategories {
-            modelContext.delete(category)
-        }
-        for record in feedbackRecords {
-            modelContext.delete(record)
-        }
-        // Raw GPS samples are the most privacy-sensitive data in the store;
-        // "Delete All Data" must not leave the movement trace behind.
         do {
-            try modelContext.delete(model: RawLocationSample.self)
-            try modelContext.save()
+            try ModelDeletion.deleteEverything(in: modelContext)
             PhotoStorage.deleteAll()
         } catch {
             // The photos stay: entries that were not deleted still point at them.
