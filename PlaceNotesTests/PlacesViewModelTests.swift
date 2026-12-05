@@ -50,11 +50,13 @@ final class PlacesViewModelTests: XCTestCase {
         return place
     }
 
-    private func fileEntry(at place: Place) {
+    @discardableResult
+    private func fileEntry(at place: Place, datedDaysAgo days: Double = 0) -> JournalEntry {
         // As a capture files one: from the entry's side.
-        let entry = JournalEntry(title: "Note", body: "", date: now, photoAssetIdentifiers: [])
+        let entry = JournalEntry(title: "Note", body: "", date: now.addingTimeInterval(-days * 86_400), photoAssetIdentifiers: [])
         entry.place = place
         context.insert(entry)
+        return entry
     }
 
     private func read(_ places: [Place], filters: PlaceFilters = PlaceFilters(), range: MapTimeRange = .month) {
@@ -196,6 +198,39 @@ final class PlacesViewModelTests: XCTestCase {
         await waitUntilOutOfDate()
         read([old])
         XCTAssertEqual(names, ["Old"])
+    }
+
+    /// The date is the writer's to set, in the editor.
+    func testAnEntryDatedOutOfTheRangeIsNoticed() async throws {
+        let viewpoint = try makePlace("Viewpoint", stayedDaysAgo: 400)
+        let entry = fileEntry(at: viewpoint, datedDaysAgo: 2)
+        try context.save()
+        read([viewpoint])
+        XCTAssertEqual(names, ["Viewpoint"])
+
+        entry.date = now.addingTimeInterval(-200 * 86_400)
+        await waitUntilOutOfDate()
+        XCTAssertEqual(names, ["Viewpoint"], "the view model reads when it is told to")
+
+        read([viewpoint])
+        XCTAssertEqual(names, [])
+        XCTAssertFalse(viewModel.isOutOfDate)
+    }
+
+    func testAnEntryDatedIntoTheRangeIsNoticed() async throws {
+        let viewpoint = try makePlace("Viewpoint", stayedDaysAgo: 400)
+        let entry = fileEntry(at: viewpoint, datedDaysAgo: 200)
+        try context.save()
+        read([viewpoint])
+        XCTAssertEqual(names, [])
+
+        entry.date = now
+        await waitUntilOutOfDate()
+        XCTAssertEqual(names, [], "the view model reads when it is told to")
+
+        read([viewpoint])
+        XCTAssertEqual(names, ["Viewpoint"])
+        XCTAssertFalse(viewModel.isOutOfDate)
     }
 
     func testAStayThatClosesAfterTheReadIsNoticed() async throws {

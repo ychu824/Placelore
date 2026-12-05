@@ -1,13 +1,14 @@
 import Foundation
 
 /// Which places the map draws: the most frequent of the last 30 days, plus
-/// every place visited in that time or holding a journal entry. Stays under
-/// the minimum length and photo captures are real places with a day route,
-/// and without the second part they could not be opened from the map.
+/// every place visited in that time or with a journal entry dated in it.
+/// Stays under the minimum length and photo captures are real places with a
+/// day route, and counting only the frequent ones would leave them with no
+/// pin to open.
 ///
-/// A longer range adds to these, and takes none away: every place with a
-/// stay of that time that the logbook lists, which is what puts a place in
-/// the list.
+/// A longer range adds to these, and takes none away: every place with an
+/// entry dated in that time, or a stay of it that the logbook lists, which
+/// is what puts a place in the list.
 enum MapPlaces {
     static let frequentLimit = 50
     static let recentDays = 30
@@ -25,10 +26,19 @@ enum MapPlaces {
         let included = Set(rankings.map { $0.place.id })
         let recent = MapTimeRange.month.start(before: now) ?? .distantPast
         let start = range.start(before: now) ?? .distantPast
+        // The editor's picker shows a day and no time, and the entry keeps
+        // the time it was opened at: an entry is of its day.
+        let firstEntryDay = range.start(before: now).map { Calendar.current.startOfDay(for: $0) } ?? .distantPast
         let others = places
             .filter { place in
                 guard place.isLive, !included.contains(place.id) else { return false }
-                if !place.journalEntries.isEmpty || place.visits.contains(where: { $0.arrivalDate >= recent }) {
+                if place.visits.contains(where: { $0.arrivalDate >= recent }) {
+                    return true
+                }
+                // The date the writer gave the entry, not when it was
+                // filed. A deleted entry is still listed, and its date may
+                // not be there to read.
+                if place.journalEntries.contains(where: { $0.isLive && $0.date >= firstEntryDay }) {
                     return true
                 }
                 guard range != .month else { return false }

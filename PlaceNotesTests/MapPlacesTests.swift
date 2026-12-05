@@ -47,10 +47,22 @@ final class MapPlacesTests: XCTestCase {
         MapPlaces.rankings(places: places, monthly: monthly, filters: filters, range: range, minStayMinutes: minStay, now: now)
     }
 
-    private func addEntry(to place: Place) {
-        let entry = JournalEntry(title: "Note", body: "", date: now, photoAssetIdentifiers: [])
+    @discardableResult
+    private func addEntry(to place: Place, datedDaysAgo days: Double = 0) -> JournalEntry {
+        addEntry(to: place, dated: now.addingTimeInterval(-days * 86_400))
+    }
+
+    @discardableResult
+    private func addEntry(to place: Place, dated date: Date) -> JournalEntry {
+        let entry = JournalEntry(title: "Note", body: "", date: date, photoAssetIdentifiers: [])
         container.mainContext.insert(entry)
         place.journalEntries.append(entry)
+        return entry
+    }
+
+    /// The first moment of the day a range begins on.
+    private func firstDay(of range: MapTimeRange) throws -> Date {
+        Calendar.current.startOfDay(for: try XCTUnwrap(range.start(before: now)))
     }
 
     private func names(_ rankings: [PlaceRanking]) -> [String] {
@@ -79,14 +91,128 @@ final class MapPlacesTests: XCTestCase {
         XCTAssertEqual(names(rankings), ["Home", "Bus stop"])
     }
 
-    func testAnOldPlaceStaysOnTheMapOnlyWithAJournalEntry() {
+    func testAnOldPlaceIsOnTheMapForAnEntryOfTheLast30Days() {
         let forgotten = makePlace("Forgotten", visitedDaysAgo: 31)
         let written = makePlace("Written about", visitedDaysAgo: 400)
-        addEntry(to: written)
+        addEntry(to: written, datedDaysAgo: 5)
 
         let rankings = MapPlaces.rankings(places: [forgotten, written], monthly: [], range: .month, minStayMinutes: minStay, now: now)
 
         XCTAssertEqual(names(rankings), ["Written about"])
+    }
+
+    // MARK: - Entries and the range
+
+    /// The range is the entry's too: an old note does not keep its place on
+    /// a map of the last 30 days.
+    func testAnEntryPutsItsPlaceOnTheRangesThatReachItsDate() {
+        let viewpoint = makePlace("Viewpoint", visitedDaysAgo: 600, minutes: 3)
+        addEntry(to: viewpoint, datedDaysAgo: 200)
+
+        XCTAssertEqual(names(rankings([viewpoint], range: .month)), [])
+        XCTAssertEqual(names(rankings([viewpoint], range: .year)), ["Viewpoint"])
+        XCTAssertEqual(names(rankings([viewpoint], range: .allTime)), ["Viewpoint"])
+    }
+
+    func testAnEntryOlderThanAYearIsOnAllTimeAlone() {
+        let attic = makePlace("Attic", visitedDaysAgo: 800, minutes: 3)
+        addEntry(to: attic, datedDaysAgo: 500)
+
+        XCTAssertEqual(names(rankings([attic], range: .month)), [])
+        XCTAssertEqual(names(rankings([attic], range: .year)), [])
+        XCTAssertEqual(names(rankings([attic], range: .allTime)), ["Attic"])
+    }
+
+    /// The editor's picker shows a day and no time: an entry is of its day,
+    /// whatever the time it happens to carry.
+    func testAnEntryIsOfTheLast30DaysFromTheFirstMomentOfTheirFirstDay() throws {
+        let firstDay = try firstDay(of: .month)
+        let edge = makePlace("Edge", visitedDaysAgo: nil)
+        addEntry(to: edge, dated: firstDay)
+        let before = makePlace("Before", visitedDaysAgo: nil)
+        addEntry(to: before, dated: firstDay.addingTimeInterval(-1))
+
+        XCTAssertEqual(names(rankings([edge, before], range: .month)), ["Edge"])
+    }
+
+    func testAnEntryIsOfTheYearFromTheFirstMomentOfItsFirstDay() throws {
+        let firstDay = try firstDay(of: .year)
+        let edge = makePlace("Edge", visitedDaysAgo: nil)
+        addEntry(to: edge, dated: firstDay)
+        let before = makePlace("Before", visitedDaysAgo: nil)
+        addEntry(to: before, dated: firstDay.addingTimeInterval(-1))
+
+        XCTAssertEqual(names(rankings([edge, before], range: .year)), ["Edge"])
+    }
+
+    /// The picker has no last day. A place with nothing but such an entry
+    /// has no other way onto the map.
+    func testAnEntryDatedAheadIsOnEveryRange() {
+        let plan = makePlace("Plan", visitedDaysAgo: nil)
+        addEntry(to: plan, datedDaysAgo: -3)
+
+        for range in MapTimeRange.allCases {
+            XCTAssertEqual(names(rankings([plan], range: range)), ["Plan"], "\(range)")
+        }
+    }
+
+    func testAnEntryBeingDeletedPutsNoPlaceOnTheMap() {
+        let cafe = makePlace("Cafe", visitedDaysAgo: nil)
+        let entry = addEntry(to: cafe, datedDaysAgo: 5)
+
+        container.mainContext.delete(entry)
+
+        XCTAssertEqual(names(rankings([cafe], range: .month)), [])
+    }
+
+    func testADeletedEntryPutsNoPlaceOnTheMap() throws {
+        let cafe = makePlace("Cafe", visitedDaysAgo: nil)
+        let entry = addEntry(to: cafe, datedDaysAgo: 5)
+        try container.mainContext.save()
+        XCTAssertEqual(names(rankings([cafe], range: .month)), ["Cafe"])
+
+        container.mainContext.delete(entry)
+        try container.mainContext.save()
+
+        XCTAssertEqual(names(rankings([cafe], range: .month)), [])
+    }
+
+    func testFiltersNarrowThePlacesThatAreOnTheMapForAnEntry() {
+        let park = makePlace("Park", visitedDaysAgo: nil, category: "Park")
+        addEntry(to: park, datedDaysAgo: 5)
+        let cafe = makePlace("Cafe", visitedDaysAgo: nil, category: "Cafe")
+        addEntry(to: cafe, datedDaysAgo: 5)
+
+        XCTAssertEqual(names(rankings([park, cafe], filters: PlaceFilters(category: "Park"), range: .month)), ["Park"])
+    }
+
+    func testAFrequentPlaceWithAnEntryIsOnTheMapOnceWithItsFigures() {
+        let home = makePlace("Home", visitedDaysAgo: 2)
+        addEntry(to: home, datedDaysAgo: 5)
+        let monthly = [PlaceRanking(place: home, qualifiedStays: 7, totalMinutes: 420)]
+
+        let onMap = rankings([home], monthly: monthly, range: .month)
+
+        XCTAssertEqual(onMap.count, 1)
+        XCTAssertEqual(onMap.first?.qualifiedStays, 7)
+    }
+
+    func testOneEntryOfTheRangeIsEnoughAmongOlderOnes() {
+        let cafe = makePlace("Cafe", visitedDaysAgo: nil)
+        addEntry(to: cafe, datedDaysAgo: 700)
+        addEntry(to: cafe, datedDaysAgo: 10)
+        addEntry(to: cafe, datedDaysAgo: 400)
+
+        XCTAssertEqual(names(rankings([cafe], range: .month)), ["Cafe"])
+    }
+
+    /// A stay of the last 30 days is on every range however short: its old
+    /// entries change nothing.
+    func testARecentStayKeepsItsPlaceOnTheMapWhateverItsEntriesDates() {
+        let busStop = makePlace("Bus stop", visitedDaysAgo: 5, minutes: 3)
+        addEntry(to: busStop, datedDaysAgo: 900)
+
+        XCTAssertEqual(names(rankings([busStop], range: .month)), ["Bus stop"])
     }
 
     func testOnlyTheFiftyMostFrequentKeepTheirFigures() {
@@ -208,7 +334,7 @@ final class MapPlacesTests: XCTestCase {
     func testALongerRangeTakesNoPinAway() {
         let busStop = makePlace("Bus stop", visitedDaysAgo: 5, minutes: 3)
         let written = makePlace("Written about", visitedDaysAgo: 800, minutes: 3)
-        addEntry(to: written)
+        addEntry(to: written, datedDaysAgo: 20)
 
         for range in MapTimeRange.allCases {
             XCTAssertEqual(
