@@ -2,7 +2,7 @@ import Foundation
 
 struct WeekStripDay: Identifiable, Equatable {
     enum Level: Equatable {
-        case none
+        case empty
         case few
         case many
     }
@@ -16,9 +16,9 @@ struct WeekStripDay: Identifiable, Equatable {
     var id: Date { date }
 
     var level: Level {
-        if isFuture { return .none }
+        if isFuture { return .empty }
         switch stayCount {
-        case ...0: return .none
+        case ...0: return .empty
         case 1...2: return .few
         default: return .many
         }
@@ -33,7 +33,7 @@ enum WeekStrip {
         let today = calendar.startOfDay(for: reference)
 
         var counts: [Date: Int] = [:]
-        for arrival in arrivals where week.contains(arrival) {
+        for arrival in arrivals {
             counts[calendar.startOfDay(for: arrival), default: 0] += 1
         }
 
@@ -49,5 +49,15 @@ enum WeekStrip {
                 isFuture: start > today
             )
         }
+    }
+
+    static func spokenLabel(
+        for day: WeekStripDay,
+        locale: Locale = .current,
+        timeZone: TimeZone = .current,
+        bundle: Bundle = .main
+    ) -> String {
+        let date = DateText.spokenDay(day.date, locale: locale, timeZone: timeZone)
+        return day.isToday ? String(localized: "Today, \(date)", bundle: bundle) : date
     }
 }

@@ -16,8 +16,8 @@ struct WeekStripView: View {
         }
         .padding(Theme.Spacing.small)
         .themeCard()
-        // Seven columns share the width. Past this size a column no longer
-        // holds two digits.
+        // Seven columns share the width. Past this size a column on a narrow
+        // phone no longer holds the weekday and a two-digit day.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
@@ -25,16 +25,6 @@ struct WeekStripView: View {
 private struct WeekStripCell: View {
     let day: WeekStripDay
     let action: () -> Void
-
-    private var numberColor: ThemeColor {
-        if day.isToday { return .onAccent }
-        return day.isFuture ? .textSecondary : .textPrimary
-    }
-
-    private var spokenDate: String {
-        let date = DateText.weekdayAndDay(day.date)
-        return day.isToday ? String(localized: "Today") + ", " + date : date
-    }
 
     var body: some View {
         Button(action: action) {
@@ -49,8 +39,11 @@ private struct WeekStripCell: View {
                 .foregroundStyle(.theme(.textSecondary))
 
                 Text(DateText.dayNumber(day.date))
-                    .font(.themeNumeral(.callout, weight: .medium))
-                    .foregroundStyle(.theme(numberColor))
+                    // Bold counts as large text, which the dark circle needs
+                    // under its number.
+                    .font(.themeNumeral(.callout, weight: day.isToday ? .bold : .medium))
+                    .foregroundStyle(.theme(day.isToday ? .onAccent : .textPrimary))
+                    .padding(4)
                     .frame(minWidth: 32, minHeight: 32)
                     .background {
                         if day.isToday {
@@ -59,14 +52,18 @@ private struct WeekStripCell: View {
                     }
 
                 WeekStripDot(level: day.level)
+                    .padding(.top, 2)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
+            // A plain button does not dim itself while disabled.
+            .opacity(day.isFuture ? 0.45 : 1)
         }
         .buttonStyle(.plain)
         .disabled(day.isFuture)
-        .accessibilityLabel(Text(verbatim: spokenDate))
+        .accessibilityLabel(Text(verbatim: WeekStrip.spokenLabel(for: day)))
         .accessibilityValue(day.isFuture ? Text(verbatim: "") : Text("\(day.stayCount) stays"))
+        .accessibilityHint(day.isFuture ? Text(verbatim: "") : Text("Opens the route for this day"))
     }
 }
 
@@ -75,7 +72,7 @@ private struct WeekStripDot: View {
 
     private var diameter: CGFloat {
         switch level {
-        case .none: 0
+        case .empty: 0
         case .few: 6
         case .many: 10
         }
@@ -86,8 +83,8 @@ private struct WeekStripDot: View {
             .fill(.theme(.accent))
             .frame(width: diameter, height: diameter)
             // The largest dot's room for every day, so the row keeps its
-            // height.
-            .frame(width: 10, height: 10)
+            // height. From the top, so every dot is as far from its number.
+            .frame(width: 10, height: 10, alignment: .top)
             .accessibilityHidden(true)
     }
 }

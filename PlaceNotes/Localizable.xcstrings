@@ -3503,6 +3503,26 @@
           }
         }
       }
+    },
+    "Today, %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天，%@"
+          }
+        }
+      }
+    },
+    "Opens the route for this day" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开这一天的轨迹"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

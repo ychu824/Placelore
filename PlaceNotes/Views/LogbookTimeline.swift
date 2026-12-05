@@ -73,7 +73,7 @@ struct LogbookTimeline: View {
             }
             .listSectionSpacing(Theme.Spacing.cardGap)
 
-            if !week.isEmpty, !(today.isEmpty && sections.isEmpty) {
+            if viewModel.showsWeek {
                 Section {
                     WeekStripView(days: week) { day in
                         trajectoryDay = day

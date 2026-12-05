@@ -9,7 +9,6 @@ final class LogbookViewModel: ObservableObject {
     @Published private var loadedToday: [Visit] = []
     /// Whether the logbook is empty is only known after the first refresh.
     @Published private(set) var hasLoaded = false
-    /// The days of the current calendar week, each with its stays.
     @Published private(set) var week: [WeekStripDay] = []
 
     /// What the last refresh found, less what was deleted since: a view can
@@ -19,6 +18,10 @@ final class LogbookViewModel: ObservableObject {
     var today: [Visit] { loadedToday.filter(\.isLive) }
 
     var isEmpty: Bool { sections.isEmpty && today.isEmpty }
+
+    /// Not over the empty state: seven days with nothing on them say less
+    /// than it does.
+    var showsWeek: Bool { hasLoaded && !week.isEmpty && !isEmpty }
 
     private let logger = Logger(subsystem: "PlaceNotes", category: "trips")
     private let homeCacheMaxAgeSeconds: TimeInterval = 7 * 24 * 3600

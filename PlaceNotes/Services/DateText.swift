@@ -13,6 +13,12 @@ enum DateText {
         date.formatted(style(locale, timeZone).weekday(.wide).month(.abbreviated).day())
     }
 
+    /// The month in full: whether a voice reads "Dec" as December is up to
+    /// the voice.
+    static func spokenDay(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).weekday(.wide).month(.wide).day())
+    }
+
     static func monthYear(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         date.formatted(style(locale, timeZone).month(.abbreviated).year())
     }

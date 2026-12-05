@@ -37,6 +37,23 @@ final class DateTextTests: XCTestCase {
         XCTAssertTrue(DateText.weekdayAndDay(date, locale: zh, timeZone: utc).contains("星期三"))
     }
 
+    func testSpokenDayNamesTheWeekdayAndTheMonthInFull() {
+        XCTAssertEqual(DateText.spokenDay(date, locale: en, timeZone: utc), "Wednesday, December 2")
+        let chinese = DateText.spokenDay(date, locale: zh, timeZone: utc)
+        XCTAssertTrue(chinese.hasPrefix("12月2日"), chinese)
+        XCTAssertTrue(chinese.hasSuffix("星期三"), chinese)
+    }
+
+    /// The strip writes a day as two texts. They have to be the same day.
+    func testTheWeekdayAndTheDayNumberAgreeAwayFromUTC() {
+        let auckland = TimeZone(identifier: "Pacific/Auckland")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = auckland
+        XCTAssertEqual(DateText.shortWeekday(date, locale: en, timeZone: auckland), "Thu")
+        XCTAssertEqual(DateText.narrowWeekday(date, locale: en, timeZone: auckland), "T")
+        XCTAssertEqual(DateText.dayNumber(date, locale: en, calendar: calendar), "3")
+    }
+
     func testShortWeekday() {
         XCTAssertEqual(DateText.shortWeekday(date, locale: en, timeZone: utc), "Wed")
         XCTAssertEqual(DateText.shortWeekday(date, locale: zh, timeZone: utc), "周三")

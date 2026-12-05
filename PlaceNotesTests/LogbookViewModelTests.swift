@@ -334,16 +334,58 @@ final class LogbookViewModelTests: XCTestCase {
         XCTAssertEqual(weekCounts(viewModel)[26], 1)
     }
 
-    func testTheWeekIsThereBeforeAHomeIsKnown() {
-        let container = makeContainer()
-        let cafe = makePlace(in: container, name: "Cafe", lat: 40.7130, lon: -74.0050)
-        makeVisit(arrival: date(2026, 5, 26, 12), departure: date(2026, 5, 26, 13), place: cafe)
+    /// Without a stay there is no home to find, and the refresh ends early.
+    func testTheWeekIsSetWhenNoHomeCanBeFound() {
         let viewModel = LogbookViewModel()
 
-        viewModel.refresh(places: [cafe], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+        viewModel.refresh(places: [], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
 
         XCTAssertEqual(viewModel.week.count, 7)
-        XCTAssertEqual(weekCounts(viewModel)[26], 1)
+        XCTAssertEqual(viewModel.week.map(\.stayCount), [0, 0, 0, 0, 0, 0, 0])
+    }
+
+    func testAShortStayTheLogbookStillListsCountsInTheWeek() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        let capture = makeVisit(
+            arrival: date(2026, 5, 26, 8), departure: date(2026, 5, 26, 8).addingTimeInterval(60), place: home
+        )
+        capture.isQuickCapture = true
+        let noted = makeVisit(
+            arrival: date(2026, 5, 26, 12), departure: date(2026, 5, 26, 12).addingTimeInterval(60), place: home
+        )
+        let entry = JournalEntry(body: "Note")
+        container.mainContext.insert(entry)
+        entry.place = home
+        entry.visit = noted
+
+        let viewModel = refreshed([home], home: home, minStay: 10, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(weekCounts(viewModel)[26], 2)
+    }
+
+    func testTheStripIsNotShownBeforeTheFirstRefresh() {
+        XCTAssertFalse(LogbookViewModel().showsWeek)
+    }
+
+    func testTheStripIsNotShownOverAnEmptyLogbook() {
+        let viewModel = LogbookViewModel()
+
+        viewModel.refresh(places: [], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.week.count, 7)
+        XCTAssertFalse(viewModel.showsWeek)
+    }
+
+    func testTheStripIsShownOnceTheLogbookHoldsAStay() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 2, 10), departure: date(2026, 5, 2, 11), place: home)
+
+        let viewModel = refreshed([home], home: home, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.week.reduce(0) { $0 + $1.stayCount }, 0)
+        XCTAssertTrue(viewModel.showsWeek)
     }
 
     func testALogbookWithNothingInItIsEmpty() {
