@@ -2,7 +2,12 @@ import SwiftUI
 import SwiftData
 import CoreLocation
 
-struct CurrentlyAtCard: View {
+/// The stay the user is in now, as the logbook's first section. With no such
+/// stay it yields no section at all, so the list keeps no gap for it.
+///
+/// It reads the location on its own: a view that observes `LocationManager`
+/// is drawn again on every fix, and the list around it must not be.
+struct CurrentStaySection: View {
     @Query(
         filter: #Predicate<Visit> { $0.departureDate == nil },
         sort: \Visit.arrivalDate,
@@ -11,99 +16,152 @@ struct CurrentlyAtCard: View {
 
     @EnvironmentObject private var quickCapture: QuickCaptureViewModel
     @EnvironmentObject private var locationManager: LocationManager
-    @State private var showNoteEditor = false
+    @EnvironmentObject private var capture: CaptureRequester
+
+    let onOpenPlace: (Place) -> Void
+    let onAddNote: (Visit) -> Void
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let cutoff = context.date.addingTimeInterval(-48 * 3600)
-            if let visit = openVisits.first(where: { $0.arrivalDate > cutoff }),
-               let place = visit.place,
-               CurrentlyAtFormatter.isUserAtPlace(
-                   userLocation: locationManager.userLocation,
-                   placeLatitude: place.latitude,
-                   placeLongitude: place.longitude
-               ) {
-                cardBody(visit: visit, place: place, now: context.date)
+        if let stay = CurrentlyAtFormatter.currentStay(
+            among: openVisits,
+            userLocation: locationManager.userLocation,
+            now: Date()
+        ), let place = stay.place {
+            Section {
+                CurrentlyAtCard(
+                    visit: stay,
+                    place: place,
+                    isBusy: quickCapture.isWorkingInBackground,
+                    onOpenPlace: { onOpenPlace(place) },
+                    onAddNote: { onAddNote(stay) },
+                    onAddPhoto: {
+                        Task {
+                            await capture.request(beginning: {
+                                quickCapture.beginCaptureForKnownPlace(place, visit: stay)
+                            })
+                        }
+                    }
+                )
+                .listRowInsets(EdgeInsets())
             }
+            .listRowBackground(Color.clear)
         }
     }
+}
 
-    @ViewBuilder
-    private func cardBody(visit: Visit, place: Place, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("📍 You're at")
+struct CurrentlyAtCard: View {
+    @Environment(\.isOnScreen) private var isOnScreen
+
+    let visit: Visit
+    let place: Place
+    let isBusy: Bool
+    let onOpenPlace: () -> Void
+    let onAddNote: () -> Void
+    let onAddPhoto: () -> Void
+
+    private var meta: String {
+        CurrentlyAtFormatter.meta(
+            category: place.category.flatMap { $0.isEmpty ? nil : PlaceCategorizer.localizedLabel(for: $0) },
+            arrivalDate: visit.arrivalDate,
+            priorVisitCount: place.priorVisitCount
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            label
+            title
+            Text(meta)
                 .font(.caption)
                 .foregroundStyle(.theme(.textSecondary))
-
-            Text(place.displayName)
-                .font(.title2.weight(.bold))
-                .foregroundStyle(.theme(.textPrimary))
-                .lineLimit(2)
-
-            Text(metaLine(visit: visit, place: place, now: now))
-                .font(.caption)
-                .foregroundStyle(.theme(.textSecondary))
-                .padding(.bottom, 12)
-
-            actionRow(visit: visit, place: place)
-                .disabled(quickCapture.isWorkingInBackground)
+            actions
+                .padding(.top, Theme.Spacing.small)
+                .disabled(isBusy)
         }
-        .padding(18)
+        .padding(Theme.Spacing.cardPadding)
         .themeCard()
-        .padding(.horizontal)
-        .sheet(isPresented: $showNoteEditor) {
-            JournalEntryEditorView(place: place, visit: visit)
+    }
+
+    private var label: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.small) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(.theme(.accent))
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text("Now at")
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(.theme(.accent))
+            }
+            Spacer(minLength: 0)
+            TimelineView(.animation(minimumInterval: 60, paused: !isOnScreen)) { context in
+                Text(CurrentlyAtFormatter.elapsed(arrivalDate: visit.arrivalDate, now: context.date))
+                    .font(.themeNumeral(.title2))
+                    .foregroundStyle(.theme(.textPrimary))
+            }
         }
     }
 
-    @ViewBuilder
-    private func actionRow(visit: Visit, place: Place) -> some View {
-        HStack(spacing: 8) {
-            actionButton(title: "+ Note", accessibilityLabel: "Add note") {
-                showNoteEditor = true
+    private var title: some View {
+        Button(action: onOpenPlace) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(place.displayName)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.theme(.textPrimary))
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                DisclosureChevron()
+                Spacer(minLength: 0)
             }
-            actionButton(title: "+ Photo", accessibilityLabel: "Add photo") {
-                quickCapture.beginCaptureForKnownPlace(place, visit: visit)
-            }
-            NavigationLink {
-                PlaceDetailView(place: place)
-            } label: {
-                actionLabelText("View place")
-                    .background(.theme(.fill), in: Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    @ViewBuilder
-    private func actionButton(title: LocalizedStringKey, accessibilityLabel: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            actionLabelText(title)
-                .background(.theme(.fill), in: Capsule())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(accessibilityLabel))
+    }
+
+    private var actions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Spacing.small) {
+                buttons
+            }
+            VStack(spacing: Theme.Spacing.small) {
+                buttons
+            }
+        }
     }
 
     @ViewBuilder
-    private func actionLabelText(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.caption.weight(.medium))
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.horizontal, 10)
-            .foregroundStyle(.theme(.accent))
+    private var buttons: some View {
+        CurrentlyAtAction(title: "Add note", systemImage: "square.and.pencil", action: onAddNote)
+        CurrentlyAtAction(title: "Add photo", systemImage: "camera", action: onAddPhoto)
     }
+}
 
-    private func metaLine(visit: Visit, place: Place, now: Date) -> String {
-        let elapsed = CurrentlyAtFormatter.elapsed(arrivalDate: visit.arrivalDate, now: now)
-        let prior = CurrentlyAtFormatter.priorVisits(place.priorVisitCount)
-        return "\(elapsed) · \(prior)"
+private struct CurrentlyAtAction: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        // A list row hands its taps to every default-styled button in it.
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(.theme(.accent))
+                .background(.theme(.fill), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
 enum CurrentlyAtFormatter {
     /// Maximum distance (meters) the user can be from a place before the
-    /// "You're at" card is hidden. Slightly larger than `LocationManager`'s
+    /// Now-at card is hidden. Slightly larger than `LocationManager`'s
     /// 80m dwell radius to absorb GPS noise without flickering.
     static let presenceThresholdMeters: CLLocationDistance = 150
 

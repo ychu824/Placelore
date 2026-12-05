@@ -1,26 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "+ Note" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ 笔记"
-          }
-        }
-      }
-    },
-    "+ Photo" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ 照片"
-          }
-        }
-      }
-    },
     "Add note" : {
       "localizations" : {
         "zh-Hans" : {
@@ -37,46 +17,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加照片"
-          }
-        }
-      }
-    },
-    "📍 You're at" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "📍 你在"
-          }
-        }
-      }
-    },
-    "Just arrived" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刚到达"
-          }
-        }
-      }
-    },
-    "Arrived %lldm ago" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 分钟前到达"
-          }
-        }
-      }
-    },
-    "Arrived %lldh %lldm ago" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 小时 %lld 分钟前到达"
           }
         }
       }
@@ -125,16 +65,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自 %@ 起"
-          }
-        }
-      }
-    },
-    "View place" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看地点"
           }
         }
       }
@@ -3500,6 +3430,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示这些地点"
+          }
+        }
+      }
+    },
+    "Now at" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前位于"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "Day route" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当日轨迹"
           }
         }
       }

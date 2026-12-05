@@ -3,7 +3,10 @@ import SwiftData
 
 struct LogbookTimeline: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isOnScreen) private var isOnScreen
     @Query private var places: [Place]
+    @Query(filter: #Predicate<Visit> { $0.departureDate == nil }) private var openVisits: [Visit]
     @EnvironmentObject var settings: AppSettings
 
     @StateObject private var viewModel = LogbookViewModel()
@@ -15,57 +18,106 @@ struct LogbookTimeline: View {
     @State private var refreshID = UUID()
     @State private var trajectoryDay: Date?
     @State private var selectedTrip: Trip?
+    @State private var selectedPlace: Place?
+    @State private var stayForNote: Visit?
 
-    /// Re-runs the refresh when a visit is added anywhere — keying on
-    /// `places.count` alone misses new visits at already-known places.
-    private var visitRefreshKey: Int {
-        places.reduce(0) { $0 + $1.visits.count }
+    /// Re-runs the refresh when a visit is added anywhere, and when a stay
+    /// closes: only then is it known whether it was long enough to list.
+    /// Keying on `places.count` alone misses both.
+    private var visitRefreshKey: [Int] {
+        [places.reduce(0) { $0 + $1.visits.count }, openVisits.count]
     }
 
     private var feedbackVerdictsByVisit: [UUID: PredictionVerdict] {
         Dictionary(feedbackRecords.map { ($0.visitID, $0.verdict) }, uniquingKeysWith: { first, _ in first })
     }
 
+    private var rowActions: LogbookRowActions {
+        let feedbackIsOn = settings.predictionFeedbackEnabled
+        return LogbookRowActions(
+            markAccurate: feedbackIsOn ? { visit in
+                PredictionFeedbackRecorder.record(.accurate, for: visit, in: modelContext)
+                refresh()
+                refreshID = UUID()
+            } : nil,
+            openFeedback: feedbackIsOn ? { visitForFeedback = $0 } : nil,
+            showDay: { trajectoryDay = Calendar.current.startOfDay(for: $0.arrivalDate) },
+            delete: { visit in
+                visitToDelete = visit
+                showDeleteConfirmation = true
+            }
+        )
+    }
+
     var body: some View {
         let verdicts = feedbackVerdictsByVisit
-        Group {
-            if viewModel.sections.isEmpty {
-                ContentUnavailableView(
-                    "No Visits Yet",
-                    systemImage: "book.closed",
-                    description: Text("Your logbook will fill up as you visit places with tracking enabled.")
-                )
-            } else {
-                List {
-                    ForEach(viewModel.sections) { section in
-                        sectionView(section, verdicts: verdicts)
-                    }
+        let actions = rowActions
+        List {
+            CurrentStaySection(
+                onOpenPlace: { selectedPlace = $0 },
+                onAddNote: { stayForNote = $0 }
+            )
+
+            if viewModel.isEmpty {
+                Section {
+                    LogbookEmptyState()
+                        .frame(maxWidth: .infinity, minHeight: 360)
+                        .listRowInsets(EdgeInsets())
                 }
-                .listStyle(.insetGrouped)
-                .contentMargins(.top, 0, for: .scrollContent)
-                .themeListGround()
-                .id(refreshID)
-                .refreshable {
-                    viewModel.refresh(places: places, settings: settings)
-                    refreshID = UUID()
+                .listRowBackground(Color.clear)
+            } else {
+                if !viewModel.today.isEmpty {
+                    Section {
+                        LogbookRows(visits: viewModel.today, isUnderToday: true, verdicts: verdicts, actions: actions)
+                    } header: {
+                        TodayHeader {
+                            trajectoryDay = Calendar.current.startOfDay(for: Date())
+                        }
+                    }
+                    .themeListRow()
+                }
+                ForEach(viewModel.sections) { section in
+                    LogbookSectionView(section: section, verdicts: verdicts, actions: actions) { trip in
+                        selectedTrip = trip
+                    }
                 }
             }
         }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .themeListGround()
+        .id(refreshID)
+        .refreshable {
+            refresh()
+            refreshID = UUID()
+        }
         .background(.theme(.background))
         .task(id: visitRefreshKey) {
-            viewModel.refresh(places: places, settings: settings)
+            refresh()
         }
         .onReturnToScreen {
-            viewModel.refresh(places: places, settings: settings)
+            refresh()
+        }
+        // Today is a day on the calendar: it moves at midnight, and while
+        // the app was away. Behind another tab, the return refreshes it.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, isOnScreen {
+                refresh()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            if isOnScreen {
+                refresh()
+            }
         }
         .onChange(of: settings.tripMinDistanceKm) { _, _ in
-            viewModel.refresh(places: places, settings: settings)
+            refresh()
         }
         .onChange(of: settings.tripMinDays) { _, _ in
-            viewModel.refresh(places: places, settings: settings)
+            refresh()
         }
         .onChange(of: settings.minStayMinutes) { _, _ in
-            viewModel.refresh(places: places, settings: settings)
+            refresh()
         }
         .navigationDestination(item: $trajectoryDay) { day in
             DayTrajectoryView(day: day)
@@ -73,10 +125,20 @@ struct LogbookTimeline: View {
         .navigationDestination(item: $selectedTrip) { trip in
             TripDetailView(trip: trip)
         }
+        .navigationDestination(item: $selectedPlace) { place in
+            PlaceDetailView(place: place)
+        }
         .sheet(item: $visitForFeedback) { visit in
             AlternativePlacePicker(visit: visit) {
-                viewModel.refresh(places: places, settings: settings)
+                refresh()
                 refreshID = UUID()
+            }
+        }
+        // Presented from here and not from the card: the card goes when the
+        // stay closes, and would take a half-written note with it.
+        .sheet(item: $stayForNote) { stay in
+            if let place = stay.place {
+                JournalEntryEditorView(place: place, visit: stay)
             }
         }
         .alert("Delete Visit?", isPresented: $showDeleteConfirmation) {
@@ -90,7 +152,7 @@ struct LogbookTimeline: View {
                     modelContext.delete(visit)
                     try? modelContext.save()
                     visitToDelete = nil
-                    viewModel.refresh(places: places, settings: settings)
+                    refresh()
                 }
             }
             Button("Cancel", role: .cancel) {
@@ -101,14 +163,31 @@ struct LogbookTimeline: View {
         }
     }
 
-    @ViewBuilder
-    private func sectionView(_ section: LogbookSection, verdicts: [UUID: PredictionVerdict]) -> some View {
+    private func refresh() {
+        viewModel.refresh(places: places, settings: settings)
+    }
+}
+
+struct LogbookRowActions {
+    let markAccurate: ((Visit) -> Void)?
+    let openFeedback: ((Visit) -> Void)?
+    let showDay: (Visit) -> Void
+    let delete: (Visit) -> Void
+}
+
+private struct LogbookSectionView: View {
+    let section: LogbookSection
+    let verdicts: [UUID: PredictionVerdict]
+    let actions: LogbookRowActions
+    let onOpenTrip: (Trip) -> Void
+
+    var body: some View {
         switch section {
         case .trip(let trip):
             Section {
                 // A NavigationLink row draws its chevron outside the card.
                 Button {
-                    selectedTrip = trip
+                    onOpenTrip(trip)
                 } label: {
                     TripHeroCard(trip: trip)
                 }
@@ -118,84 +197,119 @@ struct LogbookTimeline: View {
             .listRowBackground(Color.clear)
         case .thisWeek(let visits):
             Section {
-                ForEach(Array(visits.enumerated()), id: \.element.id) { idx, visit in
-                    visitRow(visit: visit, all: visits, index: idx, verdicts: verdicts)
-                }
+                LogbookRows(visits: visits, verdicts: verdicts, actions: actions)
             } header: {
                 Label("This week", systemImage: "calendar")
-                    .font(.headline)
-                    .foregroundStyle(.theme(.textPrimary))
-                    .textCase(nil)
+                    .logbookHeader()
             }
             .themeListRow()
         case .earlier(let year, let month, let visits):
             Section {
-                ForEach(Array(visits.enumerated()), id: \.element.id) { idx, visit in
-                    visitRow(visit: visit, all: visits, index: idx, verdicts: verdicts)
-                }
+                LogbookRows(visits: visits, verdicts: verdicts, actions: actions)
             } header: {
-                Text(earlierHeader(year: year, month: month))
-                    .font(.headline)
-                    .foregroundStyle(.theme(.textPrimary))
-                    .textCase(nil)
+                Text(Self.monthTitle(year: year, month: month))
+                    .logbookHeader()
             }
             .themeListRow()
         }
     }
 
-    @ViewBuilder
-    private func visitRow(visit: Visit, all: [Visit], index: Int, verdicts: [UUID: PredictionVerdict]) -> some View {
-        if let place = visit.place {
-            let nextSameDay: Date? = {
-                let nextIdx = index - 1
-                guard nextIdx >= 0 else { return nil }
-                let next = all[nextIdx]
-                return Calendar.current.isDate(next.arrivalDate, inSameDayAs: visit.arrivalDate) ? next.arrivalDate : nil
-            }()
-            NavigationLink {
-                PlaceDetailView(place: place)
-            } label: {
-                LogbookVisitRow(
-                    visit: visit,
-                    place: place,
-                    nextSameDayArrival: nextSameDay,
-                    feedbackVerdict: verdicts[visit.id],
-                    onMarkAccurate: settings.predictionFeedbackEnabled ? {
-                        PredictionFeedbackRecorder.record(.accurate, for: visit, in: modelContext)
-                        viewModel.refresh(places: places, settings: settings)
-                        refreshID = UUID()
-                    } : nil,
-                    onOpenFeedback: settings.predictionFeedbackEnabled ? {
-                        visitForFeedback = visit
-                    } : nil
-                )
+    private static func monthTitle(year: Int, month: Int) -> String {
+        let date = Calendar.current.date(from: DateComponents(year: year, month: month)) ?? Date()
+        return DateText.fullMonthYear(date)
+    }
+}
+
+private struct TodayHeader: View {
+    let onShowRoute: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.small) {
+                title
+                Spacer(minLength: 0)
+                routeButton
             }
-            .buttonStyle(.plain)
-            .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                Button {
-                    trajectoryDay = Calendar.current.startOfDay(for: visit.arrivalDate)
-                } label: {
-                    Label("Map", systemImage: "map")
-                }
-                .tint(Color.theme(.accentSolid))
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button {
-                    visitToDelete = visit
-                    showDeleteConfirmation = true
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-                .tint(.red)
+            VStack(alignment: .leading, spacing: 0) {
+                title
+                routeButton
             }
         }
     }
 
-    private func earlierHeader(year: Int, month: Int) -> String {
-        var comps = DateComponents()
-        comps.year = year
-        comps.month = month
-        let date = Calendar.current.date(from: comps) ?? Date()
-        return DateText.fullMonthYear(date)
+    private var title: some View {
+        Label("Today", systemImage: "sun.max")
+            .logbookHeader()
+    }
+
+    private var routeButton: some View {
+        Button(action: onShowRoute) {
+            Label("Day route", systemImage: "map")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.theme(.accent))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .textCase(nil)
+    }
+}
+
+private struct LogbookRows: View {
+    let visits: [Visit]
+    var isUnderToday = false
+    let verdicts: [UUID: PredictionVerdict]
+    let actions: LogbookRowActions
+
+    var body: some View {
+        ForEach(Array(visits.enumerated()), id: \.element.id) { index, visit in
+            if let place = visit.place {
+                NavigationLink {
+                    PlaceDetailView(place: place)
+                } label: {
+                    LogbookVisitRow(
+                        visit: visit,
+                        place: place,
+                        nextSameDayArrival: nextSameDayArrival(after: index),
+                        feedbackVerdict: verdicts[visit.id],
+                        isUnderToday: isUnderToday,
+                        onMarkAccurate: actions.markAccurate.map { mark in { mark(visit) } },
+                        onOpenFeedback: actions.openFeedback.map { open in { open(visit) } }
+                    )
+                }
+                .buttonStyle(.plain)
+                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                    Button {
+                        actions.showDay(visit)
+                    } label: {
+                        Label("Map", systemImage: "map")
+                    }
+                    .tint(Color.theme(.accentSolid))
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button {
+                        actions.delete(visit)
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    .tint(.red)
+                }
+            }
+        }
+    }
+
+    /// The rows run newest first, so the stay that came next is the row above.
+    private func nextSameDayArrival(after index: Int) -> Date? {
+        guard index > 0 else { return nil }
+        let next = visits[index - 1]
+        return Calendar.current.isDate(next.arrivalDate, inSameDayAs: visits[index].arrivalDate) ? next.arrivalDate : nil
+    }
+}
+
+private extension View {
+    func logbookHeader() -> some View {
+        font(.headline)
+            .foregroundStyle(.theme(.textPrimary))
+            .textCase(nil)
     }
 }

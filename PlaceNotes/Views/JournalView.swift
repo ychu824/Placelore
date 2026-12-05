@@ -2,30 +2,30 @@ import SwiftUI
 
 struct JournalView: View {
     @AppStorage("journalMode") private var mode = JournalMode.timeline
+    @State private var shownModes: Set<JournalMode> = []
     @State private var showTrackingSheet = false
 
     var body: some View {
-        VStack(spacing: Theme.Spacing.cardGap) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                statusLine
-                Picker("View", selection: $mode) {
-                    ForEach(JournalMode.allCases, id: \.self) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
-            .padding(.horizontal)
-
-            switch mode {
-            case .timeline:
-                CurrentlyAtCard()
+        ZStack {
+            if isAlive(.timeline) {
                 LogbookTimeline()
-            case .photos:
+                    .keptAlive(shown: mode == .timeline)
+            }
+            if isAlive(.photos) {
                 JournalPhotoFeed()
+                    .keptAlive(shown: mode == .photos)
             }
         }
+        .onChange(of: mode, initial: true) { _, mode in
+            shownModes.insert(mode)
+        }
+        // An inset, not a row above the lists: the bar's large title only
+        // collapses for a scroll view that reaches up to it.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header
+        }
         .background(.theme(.background))
+        .toolbarBackground(.hidden, for: .navigationBar)
         .navigationTitle(Text("tab.journal"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -39,6 +39,32 @@ struct JournalView: View {
         }
         .sheet(isPresented: $showTrackingSheet) {
             TrackingSheet()
+        }
+    }
+
+    /// A mode is built the first time it shows and then kept, with its
+    /// scroll position, behind the other.
+    private func isAlive(_ candidate: JournalMode) -> Bool {
+        mode == candidate || shownModes.contains(candidate)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            statusLine
+            Picker("View", selection: $mode) {
+                ForEach(JournalMode.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(.horizontal)
+        .padding(.bottom, Theme.Spacing.small)
+        // Solid, and carried up behind the bar: the lists scroll under both
+        // and must show through neither.
+        .background {
+            Color.theme(.background)
+                .ignoresSafeArea(edges: .top)
         }
     }
 

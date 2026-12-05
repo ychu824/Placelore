@@ -5,41 +5,46 @@ struct LogbookVisitRow: View {
     let place: Place
     let nextSameDayArrival: Date?
     var feedbackVerdict: PredictionVerdict? = nil
+    /// Under Today the day is in the header, and a stay's note says more
+    /// than the place's category does.
+    var isUnderToday = false
     var onMarkAccurate: (() -> Void)?
     var onOpenFeedback: (() -> Void)?
 
-    private var hasPhoto: Bool {
-        (StayEntries.note(for: visit)?.photoCount ?? 0) > 0
-    }
-
     var body: some View {
+        let note = StayEntries.note(for: visit)
         VStack(alignment: .leading, spacing: 6) {
             PlaceRowLayout(glyph: PlaceGlyph(place: place)) {
-                nameAndPlace
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(place.displayName)
+                            .font(.body.weight(.medium))
+                        if !isUnderToday, (note?.photoCount ?? 0) > 0 {
+                            Image(systemName: "camera.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.theme(.textSecondary))
+                        }
+                    }
+
+                    if isUnderToday, let note {
+                        StayNoteLine(note: note)
+                    } else {
+                        PlaceSubtitle(category: place.category, location: place.city)
+                    }
+                }
             } trailing: { alignment in
-                VisitTimeColumn(visit: visit, nextSameDayArrival: nextSameDayArrival, alignment: alignment)
+                VisitTimeColumn(
+                    visit: visit,
+                    nextSameDayArrival: nextSameDayArrival,
+                    showsDay: !isUnderToday,
+                    alignment: alignment
+                )
             }
 
             feedbackBar
                 .indentedPastPlaceGlyph()
         }
         .padding(.vertical, 2)
-    }
-
-    private var nameAndPlace: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(place.displayName)
-                    .font(.body.weight(.medium))
-                if hasPhoto {
-                    Image(systemName: "camera.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.theme(.textSecondary))
-                }
-            }
-
-            PlaceSubtitle(category: place.category, location: place.city)
-        }
     }
 
     @ViewBuilder
@@ -95,14 +100,41 @@ struct LogbookVisitRow: View {
     }
 }
 
+/// What was written and photographed during a stay, in one line. The
+/// count stays whole when the text is cut short.
+private struct StayNoteLine: View {
+    let note: StayNote
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let line = note.firstLine {
+                Text(line)
+                    .lineLimit(1)
+            }
+            if note.photoCount > 0 {
+                if note.firstLine != nil {
+                    Text(verbatim: "·")
+                }
+                Text("\(note.photoCount) photos")
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.theme(.textSecondary))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct VisitTimeColumn: View {
     let visit: Visit
     let nextSameDayArrival: Date?
+    let showsDay: Bool
     let alignment: HorizontalAlignment
 
     var body: some View {
         VStack(alignment: alignment, spacing: 3) {
-            Text(DateText.dayAndTime(visit.arrivalDate))
+            Text(showsDay ? DateText.dayAndTime(visit.arrivalDate) : DateText.time(visit.arrivalDate))
                 .font(.caption)
                 .foregroundStyle(.theme(.textSecondary))
             Text(visit.effectiveDurationString(cappedAt: nextSameDayArrival))
