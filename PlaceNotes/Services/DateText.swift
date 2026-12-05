@@ -29,6 +29,20 @@ enum DateText {
         date.formatted(style(locale, timeZone).month(.abbreviated))
     }
 
+    static func shortWeekday(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).weekday(.abbreviated))
+    }
+
+    static func narrowWeekday(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).weekday(.narrow))
+    }
+
+    /// The day of the month as a bare number, in the locale's digits. The
+    /// date format would add a suffix to it in some languages ("2日").
+    static func dayNumber(_ date: Date, locale: Locale = .current, calendar: Calendar = .current) -> String {
+        calendar.component(.day, from: date).formatted(.number.locale(locale))
+    }
+
     private static func style(_ locale: Locale, _ timeZone: TimeZone) -> Date.FormatStyle {
         Date.FormatStyle(locale: locale, timeZone: timeZone)
     }

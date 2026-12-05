@@ -37,6 +37,28 @@ final class DateTextTests: XCTestCase {
         XCTAssertTrue(DateText.weekdayAndDay(date, locale: zh, timeZone: utc).contains("星期三"))
     }
 
+    func testShortWeekday() {
+        XCTAssertEqual(DateText.shortWeekday(date, locale: en, timeZone: utc), "Wed")
+        XCTAssertEqual(DateText.shortWeekday(date, locale: zh, timeZone: utc), "周三")
+    }
+
+    func testNarrowWeekday() {
+        XCTAssertEqual(DateText.narrowWeekday(date, locale: en, timeZone: utc), "W")
+        XCTAssertEqual(DateText.narrowWeekday(date, locale: zh, timeZone: utc), "三")
+    }
+
+    func testDayNumberIsTheDayInTheGivenCalendar() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        XCTAssertEqual(DateText.dayNumber(date, locale: en, calendar: calendar), "2")
+        XCTAssertEqual(DateText.dayNumber(date, locale: zh, calendar: calendar), "2")
+        XCTAssertEqual(DateText.dayNumber(date, locale: Locale(identifier: "ar_EG"), calendar: calendar), "٢")
+
+        // 14:05 UTC is already the 3rd in Auckland.
+        calendar.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        XCTAssertEqual(DateText.dayNumber(date, locale: en, calendar: calendar), "3")
+    }
+
     func testMonthYear() {
         XCTAssertEqual(DateText.monthYear(date, locale: en, timeZone: utc), "Dec 2026")
         XCTAssertEqual(DateText.monthYear(date, locale: zh, timeZone: utc), "2026年12月")

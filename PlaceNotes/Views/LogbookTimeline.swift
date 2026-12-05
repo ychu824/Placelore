@@ -59,6 +59,7 @@ struct LogbookTimeline: View {
         let actions = rowActions
         let today = viewModel.today
         let sections = viewModel.sections
+        let week = viewModel.week
         List {
             // A header and not a row: a row is clipped to its section's
             // rounded corners, and at the large text sizes they cut into
@@ -71,6 +72,17 @@ struct LogbookTimeline: View {
                     .accessibilityRemoveTraits(.isHeader)
             }
             .listSectionSpacing(Theme.Spacing.cardGap)
+
+            if !week.isEmpty, !(today.isEmpty && sections.isEmpty) {
+                Section {
+                    WeekStripView(days: week) { day in
+                        trajectoryDay = day
+                    }
+                    .listRowInsets(EdgeInsets())
+                }
+                .listRowBackground(Color.clear)
+                .listSectionSpacing(Theme.Spacing.cardGap)
+            }
 
             CurrentStaySection(
                 onOpenPlace: { selectedPlace = $0 },
