@@ -93,7 +93,7 @@ struct PlaceDetailView: View {
                 if place.nickname != nil {
                     Text(place.name)
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
 
                 HStack(spacing: 8) {
@@ -187,7 +187,7 @@ struct PlaceDetailView: View {
                         .foregroundStyle(.theme(.textSecondary))
                     Text("Tap + to write about this place")
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
@@ -241,7 +241,7 @@ struct JournalEntryCard: View {
             if !entry.body.isEmpty {
                 Text(entry.body)
                     .font(.body)
-                    .foregroundStyle(.primary.opacity(0.85))
+                    .foregroundStyle(Color.theme(.textPrimary).opacity(0.85))
                     .lineLimit(8)
             }
 
@@ -249,7 +249,7 @@ struct JournalEntryCard: View {
             HStack {
                 Text(entry.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.theme(.textSecondary))
 
                 Spacer()
 

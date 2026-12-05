@@ -12,12 +12,12 @@ struct ClusterPlacesSheet: View {
                     onSelect(ranking.place)
                 } label: {
                     HStack(spacing: 12) {
-                        PlaceGlyph(place: ranking.place)
+                        PlaceGlyph(mapMarkOf: ranking.place)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(ranking.place.displayName)
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(.theme(.textPrimary))
                             Text("\(ranking.totalVisits) visits")
                                 .font(.caption)
                                 .foregroundStyle(.theme(.textSecondary))

@@ -172,14 +172,14 @@ final class QuickCaptureViewModel: ObservableObject {
             context.delete(visit)
         }
         try? context.save()
-        state = .idle
+        dismissToast(payload)
     }
 
     func splitFromMerge(_ payload: ToastPayload) {
         let journalEntryID = payload.journalEntryID
         let entryDesc = FetchDescriptor<JournalEntry>(predicate: #Predicate { $0.id == journalEntryID })
         guard let entry = (try? context.fetch(entryDesc))?.first, let place = entry.place else {
-            state = .idle
+            dismissToast(payload)
             return
         }
         let now = Date()
@@ -193,7 +193,7 @@ final class QuickCaptureViewModel: ObservableObject {
         context.insert(visit)
         entry.visit = visit
         try? context.save()
-        state = .idle
+        dismissToast(payload)
     }
 
     // MARK: - Private

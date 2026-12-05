@@ -38,13 +38,14 @@ struct FloatingTabBar: View {
 
             captureButton
         }
-        .padding(.horizontal, Theme.Spacing.screenMargin)
         // A tap that misses a button by a few points must not open the row
-        // scrolling underneath.
+        // scrolling underneath. The margins beside the bar stay open: a back
+        // swipe starts there.
         .background {
             TouchAbsorber()
                 .accessibilityHidden(true)
         }
+        .padding(.horizontal, Theme.Spacing.screenMargin)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 

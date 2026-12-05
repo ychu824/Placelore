@@ -83,6 +83,7 @@ struct JournalEntryEditorView: View {
                 }
                 .padding()
             }
+            .background(Color.theme(.background))
             .navigationTitle(isEditing ? "Edit Entry" : "New Entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

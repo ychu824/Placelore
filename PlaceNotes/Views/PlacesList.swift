@@ -169,7 +169,7 @@ private struct FilterChip: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(selection != nil ? Color.theme(.accent).opacity(0.15) : Color.theme(.fill))
-            .foregroundStyle(selection != nil ? Color.theme(.accent) : .primary)
+            .foregroundStyle(selection != nil ? Color.theme(.accent) : Color.theme(.textPrimary))
             .clipShape(Capsule())
         }
     }
@@ -179,39 +179,14 @@ private struct SearchPlaceRow: View {
     let place: Place
     let minStayMinutes: Int
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private var location: String? {
-        switch (place.city, place.state) {
-        case let (city?, state?): return String(localized: "\(city), \(state)")
-        case let (city?, nil): return city
-        case let (nil, state?): return state
-        case (nil, nil): return nil
-        }
-    }
-
     var body: some View {
-        Group {
-            // Side by side, the counts leave a large-text name a few
-            // characters per line and it breaks inside words.
-            if dynamicTypeSize.isAccessibilitySize {
-                HStack(alignment: .top, spacing: 12) {
-                    PlaceGlyph(place: place)
-                    VStack(alignment: .leading, spacing: 3) {
-                        nameAndPlace
-                        counts(alignment: .leading)
-                    }
-                }
-            } else {
-                HStack(spacing: 12) {
-                    PlaceGlyph(place: place)
-                    nameAndPlace
-                    Spacer()
-                    counts(alignment: .trailing)
-                }
-            }
+        PlaceRowLayout(glyph: PlaceGlyph(place: place)) {
+            nameAndPlace
+        } trailing: { alignment in
+            PlaceCounts(place: place, minStayMinutes: minStayMinutes, alignment: alignment)
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 
     private var nameAndPlace: some View {
@@ -222,14 +197,20 @@ private struct SearchPlaceRow: View {
             if place.nickname != nil {
                 Text(place.name)
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.theme(.textSecondary))
             }
 
-            PlaceSubtitle(category: place.category, location: location)
+            PlaceSubtitle(category: place.category, location: place.cityAndState)
         }
     }
+}
 
-    private func counts(alignment: HorizontalAlignment) -> some View {
+private struct PlaceCounts: View {
+    let place: Place
+    let minStayMinutes: Int
+    let alignment: HorizontalAlignment
+
+    var body: some View {
         VStack(alignment: alignment, spacing: 3) {
             Text("\(place.qualifiedStayCount(minMinutes: minStayMinutes)) visits")
                 .font(.subheadline.bold())

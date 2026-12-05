@@ -37,7 +37,7 @@ struct CurrentlyAtCard: View {
 
             Text(place.displayName)
                 .font(.title2.weight(.bold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(.theme(.textPrimary))
                 .lineLimit(2)
 
             Text(metaLine(visit: visit, place: place, now: now))

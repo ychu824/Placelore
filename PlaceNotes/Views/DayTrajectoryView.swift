@@ -56,6 +56,7 @@ struct DayTrajectoryView: View {
                         coordinate: ranking.place.coordinate
                     ) {
                         PlaceAnnotationView(ranking: ranking, pulsesWhenHot: isOnScreen)
+                            .mapPinTextSize()
                     }
                     .tag(ranking.place)
                 }
@@ -83,7 +84,7 @@ struct DayTrajectoryView: View {
                         } label: {
                             Image(systemName: showAllSamples ? "circle.grid.3x3.fill" : "circle.grid.3x3")
                                 .font(.title3)
-                                .foregroundStyle(showAllSamples ? Color.accentColor : Color.primary)
+                                .foregroundStyle(showAllSamples ? Color.accentColor : Color.theme(.textPrimary))
                                 .padding(12)
                                 .background(.regularMaterial)
                                 .clipShape(Circle())
@@ -131,7 +132,7 @@ struct DayTrajectoryView: View {
         .hidesTabBarScrim()
         .sheet(item: $selectedPlace) { place in
             PlaceDetailSheet(place: place)
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
         }
         .task(id: day) {
             load()

@@ -56,6 +56,14 @@ private struct TimelineCard: View {
         DateText.time(row.visit.arrivalDate)
     }
 
+    private var durationString: String {
+        row.visit.effectiveDurationString(cappedAt: row.nextArrival)
+    }
+
+    private var spokenSummary: String {
+        [row.place.displayName, arrivalString, durationString].joined(separator: ", ")
+    }
+
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: 4) {
@@ -63,10 +71,10 @@ private struct TimelineCard: View {
                     .font(.title2)
                 Text(arrivalString)
                     .font(.caption.bold())
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.theme(.textPrimary))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(row.visit.effectiveDurationString(cappedAt: row.nextArrival))
+                Text(durationString)
                     .font(.caption2)
                     .foregroundStyle(.theme(.textSecondary))
                     .lineLimit(1)
@@ -84,5 +92,14 @@ private struct TimelineCard: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(spokenSummary)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer {
+            Label {
+                Text(spokenSummary)
+            } icon: {
+                Text(row.place.emoji)
+            }
+        }
     }
 }

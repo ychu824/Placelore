@@ -56,7 +56,7 @@ struct ReportHeaderView: View {
             Text(report.month)
                 .font(.title2.bold())
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.cardGap), GridItem(.flexible(), spacing: Theme.Spacing.cardGap)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.cardGap), GridItem(.flexible(), spacing: Theme.Spacing.cardGap)], spacing: Theme.Spacing.cardGap) {
                 StatCard(title: "Total Visits", value: "\(report.totalVisits)", icon: "mappin")
                 StatCard(title: "Total Time", value: DurationText.short(minutes: report.totalTrackedMinutes), icon: "clock")
                 StatCard(title: "Places visited", value: "\(report.placesVisited)", icon: "mappin.and.ellipse")

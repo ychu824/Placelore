@@ -179,7 +179,7 @@ struct PlaceRankingRow: View {
                 if ranking.place.nickname != nil {
                     Text(ranking.place.name)
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
 
                 if let category = ranking.place.category, !category.isEmpty {

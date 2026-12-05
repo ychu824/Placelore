@@ -23,7 +23,7 @@ struct AppIconPickerView: View {
                                 )
 
                             Text(option.displayName)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(.theme(.textPrimary))
 
                             Spacer()
 

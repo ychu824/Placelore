@@ -65,7 +65,7 @@ struct TrajectoryHeaderCard: View {
             if isPathAvailable {
                 Text("AM → PM")
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.theme(.textSecondary))
             }
         }
         .padding(.vertical, 8)

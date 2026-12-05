@@ -145,7 +145,27 @@ final class QuickCaptureViewModelTests: XCTestCase {
             if case .done(let payload) = vm.state { return (vm, payload) }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        throw XCTSkip("the capture never finished")
+        XCTFail("the capture never finished")
+        throw CancellationError()
+    }
+
+    func testUndoFromAToastThatIsGoingAwayLeavesTheNextCaptureAlone() async throws {
+        let (vm, payload) = try await finishedCapture()
+        vm.beginCapture()
+        XCTAssertEqual(vm.state, .acquiringLocation)
+
+        vm.undoNewVisit(payload)
+
+        XCTAssertEqual(vm.state, .acquiringLocation)
+    }
+
+    func testSplitFromAToastThatIsGoingAwayLeavesTheNextCaptureAlone() async throws {
+        let (vm, payload) = try await finishedCapture()
+        vm.beginCapture()
+
+        vm.splitFromMerge(payload)
+
+        XCTAssertEqual(vm.state, .acquiringLocation)
     }
 
     func testANewCaptureCanStartWhileTheToastIsStillShowing() async throws {

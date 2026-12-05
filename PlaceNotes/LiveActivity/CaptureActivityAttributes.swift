@@ -12,7 +12,7 @@ struct CaptureActivityAttributes: ActivityAttributes {
         var placeEmoji: String? = nil
         /// When the current visit began — drives a live "time here" label.
         var arrivalDate: Date? = nil
-        /// Visits to this place before the current one (mirrors the home card).
+        /// Visits to this place before the current one (mirrors the Now-at card in Journal).
         var priorVisitCount: Int = 0
     }
 
@@ -27,14 +27,14 @@ extension CaptureActivityAttributes {
 
 extension CaptureActivityAttributes.ContentState {
     /// Emoji + place name, falling back to the app name before a place resolves.
-    /// Mirrors the home "You're at" card's heading.
+    /// Mirrors the Now-at card's heading.
     var title: String {
         guard let placeName, !placeName.isEmpty else { return "Placelore" }
         guard let placeEmoji, !placeEmoji.isEmpty else { return placeName }
         return "\(placeEmoji) \(placeName)"
     }
 
-    /// Prior-visit subtitle matching the home card's wording.
+    /// Prior-visit subtitle matching the Now-at card's wording.
     var priorVisitsText: String {
         let count = max(0, priorVisitCount)
         guard count > 0 else { return String(localized: "First visit here") }

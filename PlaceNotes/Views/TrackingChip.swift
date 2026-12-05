@@ -65,12 +65,37 @@ struct TrackingChipLabel: View {
 struct TrackingSheet: View {
     @EnvironmentObject private var trackingViewModel: TrackingViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var state: TrackingState {
         trackingViewModel.trackingManager.state
     }
 
     var body: some View {
+        // The sheet is sized for the default text; large text needs more
+        // room and a way to reach the last button.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView {
+                content
+            }
+        }
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.medium, .large] : [.height(260)])
+        .presentationBackground(Color.theme(.background))
+    }
+
+    @ViewBuilder
+    private var pauseButtons: some View {
+        ForEach(PauseDuration.allCases, id: \.self) { duration in
+            Button(duration.label) {
+                trackingViewModel.pause(for: duration)
+                dismiss()
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 16) {
             Text("Tracking").font(.title2.bold()).padding(.top, 16)
             if state.status == .disabled {
@@ -98,13 +123,12 @@ struct TrackingSheet: View {
             } else {
                 VStack(spacing: 8) {
                     Text("Pause for…").font(.subheadline).foregroundStyle(.theme(.textSecondary))
-                    HStack(spacing: 10) {
-                        ForEach(PauseDuration.allCases, id: \.self) { duration in
-                            Button(duration.label) {
-                                trackingViewModel.pause(for: duration)
-                                dismiss()
-                            }
-                            .buttonStyle(.bordered)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) {
+                            pauseButtons
+                        }
+                        VStack(spacing: 10) {
+                            pauseButtons
                         }
                     }
                 }
@@ -120,7 +144,6 @@ struct TrackingSheet: View {
             }
         }
         .padding()
-        .presentationDetents([.height(260)])
     }
 }
 

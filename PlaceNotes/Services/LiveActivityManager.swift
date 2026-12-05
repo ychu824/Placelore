@@ -32,7 +32,7 @@ final class LiveActivityManager {
     }
 
     /// Update the dwell place shown in the island without restarting the activity.
-    /// Mirrors the home "You're at" card: place name + emoji, arrival time, and
+    /// Mirrors the Now-at card in Journal: place name + emoji, arrival time, and
     /// prior-visit count.
     func updatePlace(name: String?, emoji: String? = nil, arrivalDate: Date? = nil, priorVisitCount: Int = 0) {
         guard let activity = Activity<CaptureActivityAttributes>.activities.first else { return }

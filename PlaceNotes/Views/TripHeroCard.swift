@@ -70,7 +70,7 @@ struct TripHeroCard: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(.theme(.fill), in: Capsule())
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.theme(.textPrimary))
                 }
             }
 

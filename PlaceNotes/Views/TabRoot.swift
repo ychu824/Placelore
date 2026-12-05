@@ -102,7 +102,7 @@ private struct StackBridge: UIViewControllerRepresentable {
         controller.handledPopRequest = popRequest
         // Popping changes the stack's state, which SwiftUI does not allow in
         // the middle of the view update this call is part of.
-        DispatchQueue.main.async { [weak controller] in
+        Task { @MainActor [weak controller] in
             controller?.returnToStart()
         }
     }

@@ -56,7 +56,7 @@ struct CaptureLiveActivity: Widget {
     }
 }
 
-/// Live "time here · prior visits" line that mirrors the home card's meta row.
+/// Live "time here · prior visits" line that mirrors the Now-at card's meta row.
 /// Uses a relative-style date so the elapsed label updates on its own without
 /// the app having to push activity updates.
 private struct DwellSubtitle: View {

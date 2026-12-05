@@ -133,7 +133,7 @@ struct PhotoThumbnailView: View {
                         .scaledToFill()
                 } else {
                     Rectangle()
-                        .fill(Color(.systemGray5))
+                        .fill(Color.theme(.fill))
                         .overlay {
                             Image(systemName: "photo")
                                 .foregroundStyle(.theme(.textSecondary))

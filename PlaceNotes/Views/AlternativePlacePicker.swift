@@ -19,79 +19,69 @@ struct AlternativePlacePicker: View {
         NavigationStack {
             List {
                 Group {
-                if let place = visit.place {
-                    Section("We recorded") {
-                        HStack {
-                            PlaceGlyph(place: place)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(place.displayName)
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                if let category = place.category {
-                                    Text(PlaceCategorizer.localizedLabel(for: category))
-                                        .font(.caption)
-                                        .foregroundStyle(.theme(.textSecondary))
+                    if let place = visit.place {
+                        Section("We recorded") {
+                            HStack {
+                                PlaceGlyph(place: place)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(place.displayName)
+                                        .font(.body.weight(.medium))
+                                        .foregroundStyle(.theme(.textPrimary))
+                                    PlaceSubtitle(category: place.category, location: nil)
                                 }
+                                Spacer()
                             }
-                            Spacer()
-                        }
 
-                        if settings.predictionFeedbackEnabled {
-                            Button {
-                                markAccurate()
-                            } label: {
-                                Label("This is correct", systemImage: "hand.thumbsup")
-                                    .foregroundStyle(.green)
+                            if settings.predictionFeedbackEnabled {
+                                Button {
+                                    markAccurate()
+                                } label: {
+                                    Label("This is correct", systemImage: "hand.thumbsup")
+                                        .foregroundStyle(.green)
+                                }
                             }
                         }
                     }
-                }
 
-                if !alternatives.isEmpty {
-                    Section("Did you mean?") {
-                        ForEach(alternatives) { candidate in
-                            Button {
-                                pendingCandidate = candidate
-                                showConfirmation = true
-                            } label: {
-                                HStack {
-                                    PlaceGlyph(category: candidate.category, tint: .textSecondary)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(candidate.name)
-                                            .font(.body.weight(.medium))
-                                            .foregroundStyle(.primary)
-                                        HStack(spacing: 6) {
-                                            if let category = candidate.category {
-                                                Text(PlaceCategorizer.localizedLabel(for: category))
-                                                    .font(.caption)
-                                                    .foregroundStyle(.theme(.textSecondary))
-                                            }
-                                            Text("\(Int(candidate.distanceMeters))m away")
-                                                .font(.caption)
-                                                .foregroundStyle(.tertiary)
+                    if !alternatives.isEmpty {
+                        Section("Did you mean?") {
+                            ForEach(alternatives) { candidate in
+                                Button {
+                                    pendingCandidate = candidate
+                                    showConfirmation = true
+                                } label: {
+                                    HStack {
+                                        PlaceGlyph(category: candidate.category, tint: .textSecondary)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(candidate.name)
+                                                .font(.body.weight(.medium))
+                                                .foregroundStyle(.theme(.textPrimary))
+                                            PlaceSubtitle(
+                                                category: candidate.category,
+                                                location: String(localized: "\(Int(candidate.distanceMeters))m away")
+                                            )
                                         }
+                                        Spacer()
                                     }
-                                    Spacer()
                                 }
                             }
                         }
                     }
-                }
 
-                if settings.predictionFeedbackEnabled {
-                    Section {
-                        Button(role: .destructive) {
-                            markWrong()
-                        } label: {
-                            Label(
-                                alternatives.isEmpty ? "This is wrong" : "None of these — still wrong",
-                                systemImage: "hand.thumbsdown"
-                            )
+                    if settings.predictionFeedbackEnabled {
+                        Section {
+                            Button(role: .destructive) {
+                                markWrong()
+                            } label: {
+                                Label(
+                                    alternatives.isEmpty ? "This is wrong" : "None of these — still wrong",
+                                    systemImage: "hand.thumbsdown"
+                                )
+                            }
+                        } footer: {
+                            Text("Your feedback is logged to measure how well place prediction is working.")
                         }
-                    } footer: {
-                        Text("Your feedback is logged to measure how well place prediction is working.")
                     }
-                }
                 }
                 .themeListRow()
             }

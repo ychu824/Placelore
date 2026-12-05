@@ -72,11 +72,15 @@ final class FloatingTabBarHitTests: XCTestCase {
         XCTAssertFalse(Self.isInsideAList(window.hitTest(gap, with: nil)))
     }
 
-    func testATapBesideTheBarStopsAtTheBar() async throws {
+    /// The margin outside the bar is where a back swipe starts; the bar must
+    /// not claim it.
+    func testATapInTheMarginBesideTheBarReachesWhatIsBehind() async throws {
         let window = try await show()
         let barMidY = window.bounds.maxY - window.safeAreaInsets.bottom - FloatingTabBar.height / 2
-        let margin = CGPoint(x: 8, y: barMidY)
 
-        XCTAssertFalse(Self.isInsideAList(window.hitTest(margin, with: nil)))
+        for x in [8, window.bounds.maxX - 8] {
+            let margin = CGPoint(x: x, y: barMidY)
+            XCTAssertTrue(Self.isInsideAList(window.hitTest(margin, with: nil)), "x = \(x)")
+        }
     }
 }

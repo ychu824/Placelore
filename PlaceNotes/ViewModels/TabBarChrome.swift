@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the floating tab bar draws around itself, decided by the screens
-/// behind it.
+/// The bar is drawn by the shell, above every screen: a screen that needs
+/// something of it says so here.
 @MainActor
 final class TabBarChrome: ObservableObject {
     @Published private var screensHidingScrim: Set<UUID> = []

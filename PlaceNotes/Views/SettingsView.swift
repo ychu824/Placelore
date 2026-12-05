@@ -59,7 +59,7 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Text("Minimum Stay")
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(.theme(.textPrimary))
                         Spacer()
                         Text("\(settings.minStayMinutes) min")
                             .font(.body.bold())
@@ -173,7 +173,7 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Text("Retention Period")
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(.theme(.textPrimary))
                         Spacer()
                         Text("\(settings.rawLocationRetentionDays) days")
                             .font(.body.bold())

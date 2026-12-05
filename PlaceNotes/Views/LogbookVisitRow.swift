@@ -8,13 +8,6 @@ struct LogbookVisitRow: View {
     var onMarkAccurate: (() -> Void)?
     var onOpenFeedback: (() -> Void)?
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title3) private var glyphWidth = PlaceGlyph.baseWidth
-
-    private var dateString: String {
-        DateText.dayAndTime(visit.arrivalDate)
-    }
-
     private var hasPhoto: Bool {
         let start = visit.arrivalDate.addingTimeInterval(-5 * 60)
         let end = (visit.departureDate ?? visit.arrivalDate).addingTimeInterval(5 * 60)
@@ -27,27 +20,14 @@ struct LogbookVisitRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // Side by side, the time column leaves a large-text name a few
-            // characters per line and it breaks inside words.
-            if dynamicTypeSize.isAccessibilitySize {
-                HStack(alignment: .top, spacing: 12) {
-                    PlaceGlyph(place: place)
-                    VStack(alignment: .leading, spacing: 3) {
-                        nameAndPlace
-                        timeAndDuration(alignment: .leading)
-                    }
-                }
-            } else {
-                HStack(spacing: 12) {
-                    PlaceGlyph(place: place)
-                    nameAndPlace
-                    Spacer()
-                    timeAndDuration(alignment: .trailing)
-                }
+            PlaceRowLayout(glyph: PlaceGlyph(place: place)) {
+                nameAndPlace
+            } trailing: { alignment in
+                VisitTimeColumn(visit: visit, nextSameDayArrival: nextSameDayArrival, alignment: alignment)
             }
 
             feedbackBar
-                .padding(.leading, glyphWidth + 12)
+                .indentedPastPlaceGlyph()
         }
         .padding(.vertical, 2)
     }
@@ -65,20 +45,6 @@ struct LogbookVisitRow: View {
             }
 
             PlaceSubtitle(category: place.category, location: place.city)
-        }
-    }
-
-    private func timeAndDuration(alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 3) {
-            Text(dateString)
-                .font(.caption)
-                .foregroundStyle(.theme(.textSecondary))
-            Text(visit.effectiveDurationString(cappedAt: nextSameDayArrival))
-                .font(.themeNumeral(.caption))
-                .foregroundStyle(.theme(.accent))
-            #if DEBUG
-            ConfidenceBadge(confidence: visit.confidence, accuracy: visit.medianAccuracyMeters)
-            #endif
         }
     }
 
@@ -131,6 +97,26 @@ struct LogbookVisitRow: View {
             Label("Marked wrong", systemImage: "exclamationmark.triangle")
                 .font(.caption2)
                 .foregroundStyle(.theme(.textSecondary))
+        }
+    }
+}
+
+private struct VisitTimeColumn: View {
+    let visit: Visit
+    let nextSameDayArrival: Date?
+    let alignment: HorizontalAlignment
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 3) {
+            Text(DateText.dayAndTime(visit.arrivalDate))
+                .font(.caption)
+                .foregroundStyle(.theme(.textSecondary))
+            Text(visit.effectiveDurationString(cappedAt: nextSameDayArrival))
+                .font(.themeNumeral(.caption))
+                .foregroundStyle(.theme(.accent))
+            #if DEBUG
+            ConfidenceBadge(confidence: visit.confidence, accuracy: visit.medianAccuracyMeters)
+            #endif
         }
     }
 }

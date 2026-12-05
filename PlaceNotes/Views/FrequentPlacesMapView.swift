@@ -32,12 +32,14 @@ struct FrequentPlacesMapView: View {
                                 handleClusterTap(cluster)
                             } label: {
                                 ClusterAnnotationView(cluster: cluster, pulsesWhenHot: isOnScreen)
+                                    .mapPinTextSize()
                             }
                             .buttonStyle(.plain)
                         }
                     } else if let single = item as? SingleItem {
                         Annotation(single.ranking.place.displayName, coordinate: single.coordinate) {
                             PlaceAnnotationView(ranking: single.ranking, pulsesWhenHot: isOnScreen)
+                                .mapPinTextSize()
                         }
                         .tag(single.ranking.place)
                     }
@@ -101,7 +103,7 @@ struct FrequentPlacesMapView: View {
                 viewModel.refresh(places: places)
                 rebuildAnnotations()
             }
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
         }
         .sheet(item: $listedCluster, onDismiss: {
             selectedPlace = pendingPlace
@@ -348,6 +350,13 @@ private struct HeatCapsuleStyle: ViewModifier {
     }
 }
 
+extension View {
+    /// Pins cover their neighbours long before the largest text sizes.
+    func mapPinTextSize() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
 struct PlaceAnnotationView: View {
     let ranking: PlaceRanking
     let pulsesWhenHot: Bool
@@ -431,7 +440,7 @@ struct PlaceDetailSheet: View {
     @State private var showCategoryPicker = false
     @State private var showPlaceDetail = false
 
-    var body: some View {
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Text(place.emoji)
@@ -444,7 +453,7 @@ struct PlaceDetailSheet: View {
                     if place.nickname != nil {
                         Text(place.name)
                             .font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
 
                     if let category = place.category {
@@ -508,6 +517,17 @@ struct PlaceDetailSheet: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    var body: some View {
+        // Large text makes the card taller than the sheet, and its last
+        // buttons could not be reached without a scroll view.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView {
+                content
+            }
+        }
         .presentationBackground(Color.theme(.background))
         .sheet(isPresented: $showCategoryPicker) {
             CategoryPickerSheet(place: place)
@@ -644,6 +664,7 @@ struct CategoryPickerSheet: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                         }
                     }
 
@@ -679,6 +700,7 @@ struct CategoryPickerSheet: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
                             }
                         }
                     }

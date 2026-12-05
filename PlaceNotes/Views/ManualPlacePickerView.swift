@@ -20,36 +20,36 @@ struct ManualPlacePickerView: View {
         NavigationStack {
             List {
                 Group {
-                if search.isEmpty, nearCoordinate != nil {
-                    Section {
-                        Button {
-                            onUseCurrentLocation()
-                            dismiss()
-                        } label: {
-                            Label("Save at my current location", systemImage: "location.fill")
-                        }
-                    }
-                }
-                Section(sectionTitle) {
-                    if filteredPlaces.isEmpty {
-                        Text("No matching places")
-                            .foregroundStyle(.theme(.textSecondary))
-                    } else {
-                        ForEach(filteredPlaces) { place in
+                    if search.isEmpty, nearCoordinate != nil {
+                        Section {
                             Button {
-                                onPicked(place)
+                                onUseCurrentLocation()
                                 dismiss()
                             } label: {
-                                VStack(alignment: .leading) {
-                                    Text(place.displayName)
-                                    if let city = place.city {
-                                        Text(city).font(.caption).foregroundStyle(.theme(.textSecondary))
+                                Label("Save at my current location", systemImage: "location.fill")
+                            }
+                        }
+                    }
+                    Section(sectionTitle) {
+                        if filteredPlaces.isEmpty {
+                            Text("No matching places")
+                                .foregroundStyle(.theme(.textSecondary))
+                        } else {
+                            ForEach(filteredPlaces) { place in
+                                Button {
+                                    onPicked(place)
+                                    dismiss()
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(place.displayName)
+                                        if let city = place.city {
+                                            Text(city).font(.caption).foregroundStyle(.theme(.textSecondary))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
                 }
                 .themeListRow()
             }

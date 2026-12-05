@@ -124,7 +124,7 @@ struct LogbookTimeline: View {
             } header: {
                 Label("This week", systemImage: "calendar")
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.theme(.textPrimary))
                     .textCase(nil)
             }
             .themeListRow()
@@ -136,7 +136,7 @@ struct LogbookTimeline: View {
             } header: {
                 Text(earlierHeader(year: year, month: month))
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.theme(.textPrimary))
                     .textCase(nil)
             }
             .themeListRow()

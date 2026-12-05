@@ -24,22 +24,24 @@ struct ContentView: View {
             GeometryReader { proxy in
                 let homeIndicator = proxy.safeAreaInsets.bottom
                 let lift = FloatingTabBar.lift(homeIndicator: homeIndicator)
-                VStack(spacing: Theme.Spacing.cardGap) {
-                    captureStatus
-                    FloatingTabBar(
-                        selection: router.selection,
-                        canCapture: quickCapture.canBeginCapture,
-                        onTap: { router.tap($0) },
-                        onCapture: { Task { await capture.request() } }
-                    )
-                    .background(alignment: .bottom) {
-                        TabBarScrim()
-                            .frame(height: FloatingTabBar.height + lift + 32 + homeIndicator)
-                            .offset(y: lift + homeIndicator)
-                            .opacity(chrome.showsScrim ? 1 : 0)
+                ZStack(alignment: .bottom) {
+                    // Behind the status slot too: drawn as the bar's own
+                    // background it veiled the foot of a toast.
+                    TabBarScrim()
+                        .frame(height: FloatingTabBar.height + lift + 32 + homeIndicator)
+                        .offset(y: homeIndicator)
+                        .opacity(chrome.showsScrim ? 1 : 0)
+                    VStack(spacing: Theme.Spacing.cardGap) {
+                        captureStatus
+                        FloatingTabBar(
+                            selection: router.selection,
+                            canCapture: quickCapture.canBeginCapture,
+                            onTap: { router.tap($0) },
+                            onCapture: { Task { await capture.request() } }
+                        )
                     }
+                    .padding(.bottom, lift)
                 }
-                .padding(.bottom, lift)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)

@@ -1,30 +1,32 @@
 import SwiftUI
 
-/// A place's category and where it is, under its name. Side by side on one
-/// line; stacked at accessibility text sizes, where side by side leaves each
-/// a few characters per line and they break inside words.
+/// Stacks when one line cannot hold both parts: squeezed side by side, each
+/// gets a few characters per line and breaks inside words.
 struct PlaceSubtitle: View {
     let category: String?
     let location: String?
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     var body: some View {
-        let isStacked = dynamicTypeSize.isAccessibilitySize
-        let layout = isStacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 6))
-        layout {
-            if let category, !category.isEmpty {
-                Text(PlaceCategorizer.localizedLabel(for: category))
-                    .layoutPriority(1)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                parts
             }
-            if let location, !location.isEmpty {
-                Text(location)
+            .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                parts
             }
         }
         .font(.caption)
         .foregroundStyle(.theme(.textSecondary))
-        .lineLimit(isStacked ? nil : 1)
+    }
+
+    @ViewBuilder
+    private var parts: some View {
+        if let category, !category.isEmpty {
+            Text(PlaceCategorizer.localizedLabel(for: category))
+        }
+        if let location, !location.isEmpty {
+            Text(location)
+        }
     }
 }

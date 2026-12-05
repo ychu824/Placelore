@@ -14,6 +14,15 @@ final class Place {
     var city: String?
     var state: String?
 
+    var cityAndState: String? {
+        switch (city, state) {
+        case let (city?, state?): return String(localized: "\(city), \(state)")
+        case let (city?, nil): return city
+        case let (nil, state?): return state
+        case (nil, nil): return nil
+        }
+    }
+
     /// Returns nickname if set, otherwise the auto-detected name.
     var displayName: String {
         if let nickname, !nickname.isEmpty {

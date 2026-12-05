@@ -26,7 +26,7 @@ struct PolaroidThumbnailView: View {
                         .scaledToFill()
                 } else {
                     Rectangle()
-                        .fill(Color.secondary.opacity(0.15))
+                        .fill(Color.theme(.fill))
                 }
             }
             .frame(width: 98, height: 78)
@@ -40,7 +40,7 @@ struct PolaroidThumbnailView: View {
                 .padding(.horizontal, 4)
         }
         .padding(6)
-        .background(Color(.tertiarySystemBackground))
+        .background(Color.theme(.surface))
         .cornerRadius(2)
         .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 3)
         .task(id: firstAssetId) {

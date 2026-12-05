@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The leading mark of a place row: its own emoji when the person chose one,
-/// otherwise its category's symbol. The column grows with the text size, so
-/// a large emoji is not squeezed into a width sized for the default.
+/// The column grows with the text size, so a large emoji is not squeezed
+/// into a width sized for the default.
 struct PlaceGlyph: View {
     static let baseWidth: CGFloat = 28
 
@@ -13,6 +12,14 @@ struct PlaceGlyph: View {
 
     init(place: Place) {
         emoji = place.customEmoji == nil ? nil : place.emoji
+        symbol = PlaceCategorizer.icon(for: place.category)
+        tint = .accent
+    }
+
+    /// On the map a place is its emoji, and a list opened from a pin shows
+    /// the places as the pin did.
+    init(mapMarkOf place: Place) {
+        emoji = place.emoji
         symbol = PlaceCategorizer.icon(for: place.category)
         tint = .accent
     }
@@ -35,5 +42,19 @@ struct PlaceGlyph: View {
         .font(.title3)
         .frame(width: width)
         .accessibilityHidden(true)
+    }
+}
+
+private struct PlaceGlyphIndent: ViewModifier {
+    @ScaledMetric(relativeTo: .title3) private var width = PlaceGlyph.baseWidth
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, width + Theme.Spacing.cardGap)
+    }
+}
+
+extension View {
+    func indentedPastPlaceGlyph() -> some View {
+        modifier(PlaceGlyphIndent())
     }
 }
