@@ -19,12 +19,17 @@ struct PlaceRanking: Identifiable {
 struct MonthlyReport: Identifiable {
     let id = UUID()
     let month: String
+    let monthStart: Date
     let topPlaces: [PlaceRanking]
     let totalTrackedMinutes: Int
     let preferredTimeOfDay: TimeOfDay
     let visitsByTimeOfDay: [TimeOfDay: Int]
     let totalVisits: Int
     let placesVisited: Int
+    /// Places whose first stay ever began in this month.
+    let newPlaces: Int
+    /// The longest run of days in this month on each of which a stay began.
+    let longestStreakDays: Int
 
     var isEmpty: Bool { totalVisits == 0 }
 
@@ -66,60 +71,113 @@ final class ReportGenerator {
         .sorted { ($0.qualifiedStays, $0.totalMinutes) > ($1.qualifiedStays, $1.totalMinutes) }
     }
 
-    /// Generates a monthly consolidated report.
+    /// Where each month with a stay starts, newest first. The current month
+    /// is always one of them.
+    static func months(of places: [Place], now: Date = Date(), calendar: Calendar = .current) -> [Date] {
+        var starts: Set<Date> = []
+        if let current = calendar.dateInterval(of: .month, for: now) {
+            starts.insert(current.start)
+        }
+        // In order, so the calendar is asked once a month and not once a
+        // stay.
+        var known: DateInterval?
+        for arrival in places.flatMap({ $0.visits.map(\.arrivalDate) }).sorted() {
+            if let known, known.start <= arrival, arrival < known.end { continue }
+            guard let month = calendar.dateInterval(of: .month, for: arrival) else { continue }
+            known = month
+            starts.insert(month.start)
+        }
+        return starts.sorted(by: >)
+    }
+
+    /// The report of the month `referenceDate` is in.
     static func generateMonthlyReport(
         places: [Place],
         minStayMinutes: Int,
-        referenceDate: Date = Date()
+        referenceDate: Date = Date(),
+        calendar: Calendar = .current
     ) -> MonthlyReport {
-        let calendar = Calendar.current
-
-        guard let startOfMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: referenceDate)) else {
+        guard let month = calendar.dateInterval(of: .month, for: referenceDate) else {
             return MonthlyReport(
-                month: DateText.fullMonthYear(referenceDate),
+                month: DateText.fullMonthYear(referenceDate, timeZone: calendar.timeZone),
+                monthStart: referenceDate,
                 topPlaces: [],
                 totalTrackedMinutes: 0,
                 preferredTimeOfDay: .morning,
                 visitsByTimeOfDay: [:],
                 totalVisits: 0,
-                placesVisited: 0
+                placesVisited: 0,
+                newPlaces: 0,
+                longestStreakDays: 0
             )
         }
-
         // Bounded at both ends: a report for an earlier month must not pick
         // up what came after it.
-        let startOfNextMonth = calendar.date(byAdding: .month, value: 1, to: startOfMonth) ?? .distantFuture
-        let month = startOfMonth..<startOfNextMonth
+        let range = month.start..<month.end
 
-        let allVisitsThisMonth = places.flatMap { $0.visits }
-            .filter { month.contains($0.arrivalDate) }
+        var visitsInMonth: [Visit] = []
+        var placesVisited = 0
+        var newPlaces = 0
+        // Within one month the numbers of consecutive days are consecutive,
+        // on a day that has no midnight too.
+        var days: Set<Int> = []
+        for place in places {
+            var firstArrival: Date?
+            var isVisited = false
+            for visit in place.visits {
+                let arrival = visit.arrivalDate
+                if firstArrival.map({ arrival < $0 }) ?? true {
+                    firstArrival = arrival
+                }
+                if range.contains(arrival) {
+                    visitsInMonth.append(visit)
+                    isVisited = true
+                    days.insert(calendar.component(.day, from: arrival))
+                }
+            }
+            if isVisited {
+                placesVisited += 1
+            }
+            if let firstArrival, range.contains(firstArrival) {
+                newPlaces += 1
+            }
+        }
 
         let topPlaces = frequentPlaces(
             from: places,
-            since: startOfMonth,
-            until: startOfNextMonth,
+            since: month.start,
+            until: month.end,
             minStayMinutes: minStayMinutes
         )
 
-        let totalMinutes = allVisitsThisMonth.reduce(0) { $0 + $1.durationMinutes }
-
         var timeOfDayCounts: [TimeOfDay: Int] = [:]
-        for visit in allVisitsThisMonth {
+        for visit in visitsInMonth {
             timeOfDayCounts[visit.timeOfDay, default: 0] += 1
         }
 
-        let preferredTime = timeOfDayCounts.max(by: { $0.value < $1.value })?.key ?? .morning
-
         return MonthlyReport(
-            month: DateText.fullMonthYear(referenceDate),
+            month: DateText.fullMonthYear(month.start, timeZone: calendar.timeZone),
+            monthStart: month.start,
             topPlaces: Array(topPlaces.prefix(10)),
-            totalTrackedMinutes: totalMinutes,
-            preferredTimeOfDay: preferredTime,
+            totalTrackedMinutes: visitsInMonth.reduce(0) { $0 + $1.durationMinutes },
+            preferredTimeOfDay: timeOfDayCounts.max(by: { $0.value < $1.value })?.key ?? .morning,
             visitsByTimeOfDay: timeOfDayCounts,
-            totalVisits: allVisitsThisMonth.count,
-            placesVisited: places.filter { place in
-                place.visits.contains { month.contains($0.arrivalDate) }
-            }.count
+            totalVisits: visitsInMonth.count,
+            placesVisited: placesVisited,
+            newPlaces: newPlaces,
+            longestStreakDays: longestRun(in: days)
         )
+    }
+
+    private static func longestRun(in days: Set<Int>) -> Int {
+        var longest = 0
+        for day in days where !days.contains(day - 1) {
+            var length = 1
+            while days.contains(day + length) {
+                length += 1
+            }
+            longest = max(longest, length)
+        }
+        return longest
     }
 }
