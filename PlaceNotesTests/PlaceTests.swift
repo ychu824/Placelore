@@ -1,13 +1,34 @@
 import XCTest
+import SwiftData
 import CoreLocation
 @testable import PlaceNotes
 
+@MainActor
 final class PlaceTests: XCTestCase {
+
+    /// iOS 17 traps on the relationships of a model that is in no context:
+    /// every place is inserted here before its visits are linked.
+    private var container: ModelContainer!
+    private var context: ModelContext { container.mainContext }
+
+    override func setUp() {
+        super.setUp()
+        container = try! ModelContainer(
+            for: Place.self, Visit.self, JournalEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+    }
+
+    override func tearDown() {
+        container = nil
+        super.tearDown()
+    }
 
     // MARK: - Initialization
 
     func testInitSetsProperties() {
         let place = Place(name: "Test Cafe", latitude: 37.78, longitude: -122.41, category: "Cafe")
+        context.insert(place)
         XCTAssertEqual(place.name, "Test Cafe")
         XCTAssertEqual(place.latitude, 37.78)
         XCTAssertEqual(place.longitude, -122.41)
@@ -17,6 +38,7 @@ final class PlaceTests: XCTestCase {
 
     func testInitCategoryDefaultsToNil() {
         let place = Place(name: "Unknown", latitude: 0, longitude: 0)
+        context.insert(place)
         XCTAssertNil(place.category)
     }
 
@@ -24,6 +46,7 @@ final class PlaceTests: XCTestCase {
 
     func testCoordinate() {
         let place = Place(name: "Test", latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         let coord = place.coordinate
         XCTAssertEqual(coord.latitude, 37.78, accuracy: 0.001)
         XCTAssertEqual(coord.longitude, -122.41, accuracy: 0.001)
@@ -33,6 +56,7 @@ final class PlaceTests: XCTestCase {
 
     func testQualifiedStaysFiltersCorrectly() {
         let place = Place(name: "Gym", latitude: 37.78, longitude: -122.41, category: "Gym")
+        context.insert(place)
         let now = Date()
 
         // 5 min visit — below threshold of 10
@@ -50,6 +74,7 @@ final class PlaceTests: XCTestCase {
 
     func testQualifiedStayCount() {
         let place = Place(name: "Cafe", latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         let now = Date()
 
         place.visits = [
@@ -65,6 +90,7 @@ final class PlaceTests: XCTestCase {
 
     func testTotalQualifiedMinutes() {
         let place = Place(name: "Library", latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         let now = Date()
 
         place.visits = [
@@ -81,11 +107,13 @@ final class PlaceTests: XCTestCase {
 
     func testTotalTrackedMinutesEmpty() {
         let place = Place(name: "Empty", latitude: 0, longitude: 0)
+        context.insert(place)
         XCTAssertEqual(place.totalTrackedMinutes, 0)
     }
 
     func testTotalTrackedMinutesSumsAll() {
         let place = Place(name: "Office", latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         let now = Date()
 
         place.visits = [
@@ -100,23 +128,27 @@ final class PlaceTests: XCTestCase {
 
     func testEmojiReturnsCategoryDefault() {
         let place = Place(name: "Cafe", latitude: 37.78, longitude: -122.41, category: "Cafe")
+        context.insert(place)
         XCTAssertEqual(place.emoji, PlaceCategorizer.emoji(for: "Cafe"))
     }
 
     func testEmojiReturnsCustomEmojiWhenSet() {
         let place = Place(name: "My Spot", latitude: 37.78, longitude: -122.41, category: "Cafe")
+        context.insert(place)
         place.customEmoji = "\u{1F3E0}" // house
         XCTAssertEqual(place.emoji, "\u{1F3E0}")
     }
 
     func testEmojiIgnoresEmptyCustomEmoji() {
         let place = Place(name: "My Spot", latitude: 37.78, longitude: -122.41, category: "Cafe")
+        context.insert(place)
         place.customEmoji = ""
         XCTAssertEqual(place.emoji, PlaceCategorizer.emoji(for: "Cafe"))
     }
 
     func testEmojiFallbackForNilCategory() {
         let place = Place(name: "Unknown", latitude: 0, longitude: 0)
+        context.insert(place)
         XCTAssertEqual(place.emoji, PlaceCategorizer.emoji(for: nil))
     }
 
@@ -124,6 +156,7 @@ final class PlaceTests: XCTestCase {
 
     func testPriorVisitCountWhenOnlyActiveVisit() {
         let place = Place(name: "Cafe", latitude: 0, longitude: 0)
+        context.insert(place)
         let active = Visit(arrivalDate: .now, departureDate: nil, place: place)
         place.visits = [active]
         XCTAssertEqual(place.priorVisitCount, 0)
@@ -131,6 +164,7 @@ final class PlaceTests: XCTestCase {
 
     func testPriorVisitCountWithMultipleVisits() {
         let place = Place(name: "Cafe", latitude: 0, longitude: 0)
+        context.insert(place)
         let visits = (0..<5).map { idx in
             Visit(arrivalDate: Date(timeIntervalSince1970: TimeInterval(idx)), departureDate: nil, place: place)
         }
@@ -140,6 +174,7 @@ final class PlaceTests: XCTestCase {
 
     func testPriorVisitCountClampsAtZero() {
         let place = Place(name: "Empty", latitude: 0, longitude: 0)
+        context.insert(place)
         place.visits = []
         XCTAssertEqual(place.priorVisitCount, 0)
     }

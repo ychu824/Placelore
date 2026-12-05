@@ -1,11 +1,32 @@
 import XCTest
+import SwiftData
 import CoreLocation
 @testable import PlaceNotes
 
+@MainActor
 final class MapClusterHeatTests: XCTestCase {
+
+    /// iOS 17 traps on the relationships of a model that is in no context:
+    /// every place is inserted here before its visits are linked.
+    private var container: ModelContainer!
+    private var context: ModelContext { container.mainContext }
+
+    override func setUp() {
+        super.setUp()
+        container = try! ModelContainer(
+            for: Place.self, Visit.self, JournalEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+    }
+
+    override func tearDown() {
+        container = nil
+        super.tearDown()
+    }
 
     private func makeRanking(name: String, visitCount: Int) -> PlaceRanking {
         let place = Place(name: name, latitude: 47.6, longitude: -122.1)
+        context.insert(place)
         let now = Date()
         for index in 0..<visitCount {
             let arrival = now.addingTimeInterval(Double(-index - 1) * 86400)

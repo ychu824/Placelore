@@ -1,7 +1,27 @@
 import XCTest
+import SwiftData
 @testable import PlaceNotes
 
+@MainActor
 final class ReportGeneratorTests: XCTestCase {
+
+    /// iOS 17 traps on the relationships of a model that is in no context:
+    /// every place is inserted here before its visits are linked.
+    private var container: ModelContainer!
+    private var context: ModelContext { container.mainContext }
+
+    override func setUp() {
+        super.setUp()
+        container = try! ModelContainer(
+            for: Place.self, Visit.self, JournalEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+    }
+
+    override func tearDown() {
+        container = nil
+        super.tearDown()
+    }
 
     // MARK: - Frequent Places
 
@@ -46,6 +66,7 @@ final class ReportGeneratorTests: XCTestCase {
 
     func testFrequentPlacesFiltersByDate() {
         let place = Place(name: "Office", latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         let now = Date()
 
         // Visit from 2 days ago
@@ -115,6 +136,7 @@ final class ReportGeneratorTests: XCTestCase {
 
     func testMonthlyReportTimeOfDay() {
         let place = Place(name: "Work", latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         let now = Date()
 
         // Create morning visits
@@ -153,6 +175,7 @@ final class ReportGeneratorTests: XCTestCase {
 
     private func makePlace(_ name: String, visitAt arrival: Date, minutes: Int) -> Place {
         let place = Place(name: name, latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         place.visits.append(
             Visit(arrivalDate: arrival, departureDate: arrival.addingTimeInterval(TimeInterval(minutes * 60)), place: place)
         )
@@ -252,6 +275,7 @@ final class ReportGeneratorTests: XCTestCase {
 
     private func makePlaceWithVisits(name: String, durations: [Int]) -> Place {
         let place = Place(name: name, latitude: 37.78, longitude: -122.41)
+        context.insert(place)
         let now = Date()
         for (index, duration) in durations.enumerated() {
             let arrival = now.addingTimeInterval(Double(-index) * 3600) // space them 1 hour apart

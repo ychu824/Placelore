@@ -65,9 +65,12 @@ final class PhotoFeedItemsTests: XCTestCase {
     func testFlattenCarriesPlaceID() {
         let place = Place(name: "Cafe", latitude: 0, longitude: 0)
         let entry = JournalEntry(date: Date(), photoAssetIdentifiers: ["a.jpg"])
-        entry.place = place
+        // Linked after both are in: on iOS 17, inserting the place registers
+        // an entry already linked to it, and inserting that entry again is a
+        // fatal error.
         context.insert(place)
         context.insert(entry)
+        entry.place = place
 
         let items = PhotoFeedItems.flatten([entry])
 

@@ -17,6 +17,10 @@ final class DebugSeedTests: XCTestCase {
     func testClearAllDataDeletesPredictionFeedback() throws {
         let ctx = try makeContext()
         let place = Place(name: "Blue Bottle", latitude: 37.78, longitude: -122.41)
+        // Before the visit exists: on iOS 17, inserting a place registers the
+        // visits already linked to it, and inserting one of those again is a
+        // fatal error.
+        ctx.insert(place)
         let visit = Visit(arrivalDate: Date(), place: place)
         let feedback = PredictionFeedback(
             visitID: visit.id,
@@ -31,7 +35,6 @@ final class DebugSeedTests: XCTestCase {
             verdict: .accurate
         )
 
-        ctx.insert(place)
         ctx.insert(visit)
         ctx.insert(feedback)
         try ctx.save()
