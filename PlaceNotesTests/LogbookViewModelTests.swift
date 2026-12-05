@@ -281,6 +281,71 @@ final class LogbookViewModelTests: XCTestCase {
         XCTAssertEqual(thisWeek(in: viewModel)?.map(\.id), [lateLastNight.id])
     }
 
+    // MARK: - The week strip. May 26, 2026 is a Tuesday.
+
+    private func weekCounts(_ viewModel: LogbookViewModel) -> [Int: Int] {
+        Dictionary(
+            viewModel.week.map { (Calendar.current.component(.day, from: $0.date), $0.stayCount) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    func testTheWeekCountsTheStaysOfEachOfItsDays() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 20, 10), departure: date(2026, 5, 20, 11), place: home)
+        makeVisit(arrival: date(2026, 5, 25, 10), departure: date(2026, 5, 25, 11), place: home)
+        makeVisit(arrival: date(2026, 5, 26, 8), departure: date(2026, 5, 26, 9), place: home)
+        makeVisit(arrival: date(2026, 5, 26, 12), departure: date(2026, 5, 26, 13), place: home)
+
+        let viewModel = refreshed([home], home: home, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.week.count, 7)
+        XCTAssertEqual(weekCounts(viewModel)[25], 1)
+        XCTAssertEqual(weekCounts(viewModel)[26], 2)
+        XCTAssertEqual(viewModel.week.reduce(0) { $0 + $1.stayCount }, 3)
+        XCTAssertEqual(viewModel.week.filter(\.isToday).map { Calendar.current.component(.day, from: $0.date) }, [26])
+    }
+
+    func testAStayTooShortForTheLogbookIsNotInTheWeek() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 26, 8), departure: date(2026, 5, 26, 8).addingTimeInterval(300), place: home)
+        makeVisit(arrival: date(2026, 5, 26, 12), departure: date(2026, 5, 26, 13), place: home)
+
+        let viewModel = refreshed([home], home: home, minStay: 10, at: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(weekCounts(viewModel)[26], 1)
+    }
+
+    func testAStayOnATripCountsInTheWeek() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        let hotel = makePlace(in: container, name: "Hotel", lat: 47.6062, lon: -122.3321)
+        makeVisit(arrival: date(2026, 5, 1, 10), departure: date(2026, 5, 1, 11), place: home)
+        makeVisit(arrival: date(2026, 5, 24, 10), departure: date(2026, 5, 24, 18), place: hotel)
+        makeVisit(arrival: date(2026, 5, 25, 10), departure: date(2026, 5, 25, 18), place: hotel)
+        makeVisit(arrival: date(2026, 5, 26, 10), departure: date(2026, 5, 26, 12), place: hotel)
+
+        let viewModel = refreshed([home, hotel], home: home, at: date(2026, 5, 26, 18))
+
+        XCTAssertTrue(viewModel.sections.contains { if case .trip = $0 { return true } else { return false } })
+        XCTAssertEqual(weekCounts(viewModel)[25], 1)
+        XCTAssertEqual(weekCounts(viewModel)[26], 1)
+    }
+
+    func testTheWeekIsThereBeforeAHomeIsKnown() {
+        let container = makeContainer()
+        let cafe = makePlace(in: container, name: "Cafe", lat: 40.7130, lon: -74.0050)
+        makeVisit(arrival: date(2026, 5, 26, 12), departure: date(2026, 5, 26, 13), place: cafe)
+        let viewModel = LogbookViewModel()
+
+        viewModel.refresh(places: [cafe], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))
+
+        XCTAssertEqual(viewModel.week.count, 7)
+        XCTAssertEqual(weekCounts(viewModel)[26], 1)
+    }
+
     func testALogbookWithNothingInItIsEmpty() {
         let viewModel = LogbookViewModel()
         viewModel.refresh(places: [], settings: makeSettings(), referenceDate: date(2026, 5, 26, 18))

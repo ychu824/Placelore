@@ -9,6 +9,8 @@ final class LogbookViewModel: ObservableObject {
     @Published private var loadedToday: [Visit] = []
     /// Whether the logbook is empty is only known after the first refresh.
     @Published private(set) var hasLoaded = false
+    /// The days of the current calendar week, each with its stays.
+    @Published private(set) var week: [WeekStripDay] = []
 
     /// What the last refresh found, less what was deleted since: a view can
     /// be drawn between a delete and the refresh that follows it, and a
@@ -35,6 +37,9 @@ final class LogbookViewModel: ObservableObject {
         loadedToday = sortedAsc
             .filter { Calendar.current.isDate($0.arrivalDate, inSameDayAs: referenceDate) }
             .reversed()
+        // Straight from the stays as well: a stay on a trip is still a stay
+        // of its day.
+        week = WeekStrip.days(around: referenceDate, arrivals: sortedAsc.map(\.arrivalDate))
         hasLoaded = true
 
         let home = resolveHome(settings: settings, allVisitsSortedAsc: sortedAsc, referenceDate: referenceDate)
