@@ -7,6 +7,7 @@ final class CaptureRequester: ObservableObject {
 
     private let trackingStatus: @MainActor () -> TrackingStatus
     private let applyTrackingFix: @MainActor (CaptureGate.TrackingFix) -> Void
+    private let isLocationDenied: @MainActor () -> Bool
     private let cameraPermission: @MainActor () async -> Bool
     private let beginCapture: @MainActor () -> Void
     private var isRequesting = false
@@ -14,11 +15,13 @@ final class CaptureRequester: ObservableObject {
     init(
         trackingStatus: @escaping @MainActor () -> TrackingStatus,
         applyTrackingFix: @escaping @MainActor (CaptureGate.TrackingFix) -> Void,
+        isLocationDenied: @escaping @MainActor () -> Bool,
         cameraPermission: @escaping @MainActor () async -> Bool,
         beginCapture: @escaping @MainActor () -> Void
     ) {
         self.trackingStatus = trackingStatus
         self.applyTrackingFix = applyTrackingFix
+        self.isLocationDenied = isLocationDenied
         self.cameraPermission = cameraPermission
         self.beginCapture = beginCapture
     }
@@ -41,6 +44,9 @@ final class CaptureRequester: ObservableObject {
         let fix = CaptureGate.fix(for: trackingStatus())
         if fix != .none {
             applyTrackingFix(fix)
+            // The fix raises its own alert when location access is denied,
+            // and the camera would cover it.
+            guard !isLocationDenied() else { return }
         }
         await openCamera()
     }

@@ -7,6 +7,7 @@ final class TrackingViewModel: ObservableObject {
 
     @Published var statusText: String = ""
     @Published var pauseTimeRemainingText: String?
+    @Published private(set) var isLocationDenied = false
 
     private var cancellables = Set<AnyCancellable>()
     private var displayTimer: Timer?
@@ -20,6 +21,8 @@ final class TrackingViewModel: ObservableObject {
                 self?.updateStatusText(state)
             }
             .store(in: &cancellables)
+
+        trackingManager.$isPermissionDenied.assign(to: &$isLocationDenied)
 
         updateStatusText(trackingManager.state)
     }
@@ -42,6 +45,10 @@ final class TrackingViewModel: ObservableObject {
 
     func resume() {
         trackingManager.resumeTracking()
+    }
+
+    func dismissLocationDenied() {
+        trackingManager.isPermissionDenied = false
     }
 
     // MARK: - Private

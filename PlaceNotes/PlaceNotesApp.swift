@@ -97,6 +97,7 @@ struct PlaceNotesApp: App {
                 case .none: break
                 }
             },
+            isLocationDenied: { trackingManager.isPermissionDenied },
             cameraPermission: { await CameraPickerView.requestCameraPermission() },
             beginCapture: { quickCaptureViewModel.beginCapture() }
         )

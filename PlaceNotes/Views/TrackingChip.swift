@@ -2,54 +2,47 @@ import SwiftUI
 import UIKit
 
 struct TrackingChip: View {
-    @EnvironmentObject var trackingViewModel: TrackingViewModel
-    @State private var showTrackingSheet = false
-
-    private var status: TrackingStatus {
-        trackingViewModel.trackingManager.state.status
-    }
+    @EnvironmentObject private var trackingViewModel: TrackingViewModel
+    let action: () -> Void
 
     var body: some View {
-        Button {
-            showTrackingSheet = true
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icon).foregroundStyle(color)
-                Text(trackingViewModel.statusText)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.theme(.textPrimary))
-                if let remaining = trackingViewModel.pauseTimeRemainingText {
-                    Text("·").foregroundStyle(.secondary)
-                    Text(remaining).font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            .lineLimit(1)
-            .fixedSize()
-            // A bar item wider than the bar sends the navigation bar into a
-            // layout loop, so the chip stops growing where bar buttons do.
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        Button(action: action) {
+            TrackingChipLabel(
+                status: trackingViewModel.trackingManager.state.status,
+                statusText: trackingViewModel.statusText,
+                remainingText: trackingViewModel.pauseTimeRemainingText
+            )
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityShowsLargeContentViewer()
-        .sheet(isPresented: $showTrackingSheet) { trackingSheet }
-        .alert("Location access needed", isPresented: Binding(
-            get: { trackingViewModel.trackingManager.isPermissionDenied },
-            set: { newValue in
-                if !newValue { trackingViewModel.trackingManager.isPermissionDenied = false }
-            }
-        )) {
-            Button("Open Settings") {
-                trackingViewModel.trackingManager.isPermissionDenied = false
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
+    }
+}
+
+struct TrackingChipLabel: View {
+    let status: TrackingStatus
+    let statusText: String
+    let remainingText: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: icon).foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(statusText)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.theme(.textPrimary))
+                if let remainingText {
+                    Text(remainingText)
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
             }
-            Button("Cancel", role: .cancel) {
-                trackingViewModel.trackingManager.isPermissionDenied = false
-            }
-        } message: {
-            Text("Placelore can't track your location until you allow access in Settings → Placelore → Location.")
         }
+        // A control beside the date, not body text: it stops growing where
+        // the tab labels do and offers the large content viewer instead.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private var icon: String {
@@ -67,15 +60,23 @@ struct TrackingChip: View {
         case .disabled: return .secondary
         }
     }
+}
 
-    @ViewBuilder
-    private var trackingSheet: some View {
+struct TrackingSheet: View {
+    @EnvironmentObject private var trackingViewModel: TrackingViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    private var state: TrackingState {
+        trackingViewModel.trackingManager.state
+    }
+
+    var body: some View {
         VStack(spacing: 16) {
             Text("Tracking").font(.title2.bold()).padding(.top, 16)
-            if status == .disabled {
+            if state.status == .disabled {
                 Button {
                     trackingViewModel.enable()
-                    showTrackingSheet = false
+                    dismiss()
                 } label: {
                     Label("Enable Tracking", systemImage: "location.fill")
                         .frame(maxWidth: .infinity)
@@ -83,10 +84,10 @@ struct TrackingChip: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-            } else if trackingViewModel.trackingManager.state.isPaused {
+            } else if state.isPaused {
                 Button {
                     trackingViewModel.resume()
-                    showTrackingSheet = false
+                    dismiss()
                 } label: {
                     Label("Resume", systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
@@ -101,7 +102,7 @@ struct TrackingChip: View {
                         ForEach(PauseDuration.allCases, id: \.self) { duration in
                             Button(duration.label) {
                                 trackingViewModel.pause(for: duration)
-                                showTrackingSheet = false
+                                dismiss()
                             }
                             .buttonStyle(.bordered)
                         }
@@ -109,7 +110,7 @@ struct TrackingChip: View {
                 }
                 Button(role: .destructive) {
                     trackingViewModel.disable()
-                    showTrackingSheet = false
+                    dismiss()
                 } label: {
                     Label("Disable Tracking", systemImage: "location.slash.fill")
                         .frame(maxWidth: .infinity)
@@ -120,5 +121,38 @@ struct TrackingChip: View {
         }
         .padding()
         .presentationDetents([.height(260)])
+    }
+}
+
+/// Lives on the shell so the alert shows whichever screen asked for tracking:
+/// the chip's sheet, or the capture button on any tab.
+private struct LocationAccessAlert: ViewModifier {
+    @EnvironmentObject private var trackingViewModel: TrackingViewModel
+
+    func body(content: Content) -> some View {
+        content.alert("Location access needed", isPresented: Binding(
+            get: { trackingViewModel.isLocationDenied },
+            set: { isPresented in
+                if !isPresented { trackingViewModel.dismissLocationDenied() }
+            }
+        )) {
+            Button("Open Settings") {
+                trackingViewModel.dismissLocationDenied()
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                trackingViewModel.dismissLocationDenied()
+            }
+        } message: {
+            Text("Placelore can't track your location until you allow access in Settings → Placelore → Location.")
+        }
+    }
+}
+
+extension View {
+    func locationAccessAlert() -> some View {
+        modifier(LocationAccessAlert())
     }
 }

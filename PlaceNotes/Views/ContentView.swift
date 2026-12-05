@@ -122,6 +122,7 @@ struct ContentView: View {
         } message: {
             Text("Your location won't be tracked precisely. Turn tracking on for accurate place logging.")
         }
+        .locationAccessAlert()
     }
 
     private func handleDeepLink(_ url: URL) {

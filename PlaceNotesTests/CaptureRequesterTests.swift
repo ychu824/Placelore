@@ -7,6 +7,7 @@ final class CaptureRequesterTests: XCTestCase {
     private final class Recorder {
         var status: TrackingStatus
         var cameraGranted: Bool
+        var locationDenied = false
         var fixes: [CaptureGate.TrackingFix] = []
         var permissionAsks = 0
         var captures = 0
@@ -21,6 +22,7 @@ final class CaptureRequesterTests: XCTestCase {
         CaptureRequester(
             trackingStatus: { recorder.status },
             applyTrackingFix: { recorder.fixes.append($0) },
+            isLocationDenied: { recorder.locationDenied },
             cameraPermission: {
                 recorder.permissionAsks += 1
                 return recorder.cameraGranted
@@ -102,24 +104,83 @@ final class CaptureRequesterTests: XCTestCase {
         XCTAssertEqual(recorder.captures, 1)
     }
 
-    func testASecondRequestWhileOneIsPendingDoesNothing() async {
+    func testTurnOnTrackingWhenAlreadyActiveAppliesNoFix() async {
         let recorder = Recorder(status: .active, cameraGranted: true)
-        var release: CheckedContinuation<Bool, Never>?
-        let requester = CaptureRequester(
+        let requester = makeRequester(recorder)
+
+        await requester.turnOnTrackingAndCapture()
+
+        XCTAssertEqual(recorder.fixes, [])
+        XCTAssertEqual(recorder.captures, 1)
+    }
+
+    func testTurnOnTrackingWithLocationDeniedLeavesTheCameraClosed() async {
+        let recorder = Recorder(status: .disabled, cameraGranted: true)
+        recorder.locationDenied = true
+        let requester = makeRequester(recorder)
+
+        await requester.turnOnTrackingAndCapture()
+
+        XCTAssertEqual(recorder.fixes, [.enable])
+        XCTAssertEqual(recorder.permissionAsks, 0)
+        XCTAssertEqual(recorder.captures, 0, "the location alert is up; the camera would cover it")
+    }
+
+    func testDeniedCameraThroughTheDeepLinkShowsThePermissionAlert() async {
+        let recorder = Recorder(status: .disabled, cameraGranted: false)
+        let requester = makeRequester(recorder)
+
+        await requester.captureIgnoringTracking()
+
+        XCTAssertTrue(requester.showCameraPermissionAlert)
+        XCTAssertFalse(requester.showTrackingOffAlert)
+        XCTAssertEqual(recorder.captures, 0)
+    }
+
+    /// Only the first ask waits, so a request that wrongly gets through is
+    /// counted instead of hanging the test.
+    private func makePendingRequester(_ recorder: Recorder, release: @escaping (CheckedContinuation<Bool, Never>) -> Void) -> CaptureRequester {
+        CaptureRequester(
             trackingStatus: { recorder.status },
             applyTrackingFix: { recorder.fixes.append($0) },
+            isLocationDenied: { recorder.locationDenied },
             cameraPermission: {
                 recorder.permissionAsks += 1
-                return await withCheckedContinuation { release = $0 }
+                guard recorder.permissionAsks == 1 else { return true }
+                return await withCheckedContinuation { release($0) }
             },
             beginCapture: { recorder.captures += 1 }
         )
+    }
+
+    func testASecondRequestWhileOneIsPendingDoesNothing() async {
+        let recorder = Recorder(status: .active, cameraGranted: true)
+        var release: CheckedContinuation<Bool, Never>?
+        let requester = makePendingRequester(recorder) { release = $0 }
 
         let first = Task { await requester.request() }
         for _ in 0..<1000 where release == nil { await Task.yield() }
         XCTAssertNotNil(release, "the first request never asked for the camera")
 
         await requester.request()
+        release?.resume(returning: true)
+        await first.value
+
+        XCTAssertEqual(recorder.captures, 1)
+        XCTAssertEqual(recorder.permissionAsks, 1)
+    }
+
+    func testADeepLinkOrAnAlertChoiceWhileOneIsPendingDoesNothing() async {
+        let recorder = Recorder(status: .active, cameraGranted: true)
+        var release: CheckedContinuation<Bool, Never>?
+        let requester = makePendingRequester(recorder) { release = $0 }
+
+        let first = Task { await requester.request() }
+        for _ in 0..<1000 where release == nil { await Task.yield() }
+        XCTAssertNotNil(release, "the first request never asked for the camera")
+
+        await requester.captureIgnoringTracking()
+        await requester.turnOnTrackingAndCapture()
         release?.resume(returning: true)
         await first.value
 
