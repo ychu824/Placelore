@@ -72,7 +72,7 @@ struct PlaceDetailView: View {
 
                 PlaceStatTiles(summary: summary)
 
-                PlaceVisitsCard(place: place)
+                PlaceVisitsCard(place: place, visits: PlaceVisits.newestFirst(of: place))
 
                 Divider()
 
