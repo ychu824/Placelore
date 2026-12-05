@@ -14,6 +14,11 @@ struct MapFoot<Controls: View, Rest: View>: View {
     /// What the foot holds while no place is selected.
     @ViewBuilder let rest: Rest
 
+    /// The card has the height the map leaves it. Past this size it does not
+    /// fit over the map of a small phone, and the round buttons above it
+    /// grow into what the map shows.
+    private static var largestCardText: DynamicTypeSize { .accessibility2 }
+
     var body: some View {
         // The place can be deleted while its pin is selected.
         let shown = place.flatMap { $0.isLive ? $0 : nil }
@@ -30,9 +35,11 @@ struct MapFoot<Controls: View, Rest: View>: View {
                 controls
             }
             .padding(.horizontal, 4)
+            .dynamicTypeSize(...Self.largestCardText)
 
             if let shown {
                 PlaceCard(place: shown, onOpen: { onOpen(shown) }, onAddNote: { onAddNote(shown) })
+                    .dynamicTypeSize(...Self.largestCardText)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             } else {
                 rest
@@ -40,7 +47,9 @@ struct MapFoot<Controls: View, Rest: View>: View {
         }
         .padding(.horizontal, Theme.Spacing.cardGap)
         .padding(.bottom, Theme.Spacing.cardGap)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        // Never taller than the room there is: a foot that outgrew it would
+        // be centred on it, with its last button under the tab bar.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
         .animation(.snappy(duration: 0.25), value: shown?.persistentModelID)
     }
 }

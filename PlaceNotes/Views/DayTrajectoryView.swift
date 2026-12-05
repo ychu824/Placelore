@@ -17,6 +17,7 @@ struct DayTrajectoryView: View {
     @State private var selectedVisit: Visit.ID?
     @State private var showAllSamples = false
     @State private var openedPlace: Place?
+    @State private var loadedDay: Date?
     @State private var notePlace: Place?
 
     private var isPathAvailable: Bool { !segments.isEmpty }
@@ -153,7 +154,11 @@ struct DayTrajectoryView: View {
             }
         }
         .task(id: day) {
+            // Once a day. This runs again when the place's screen is popped,
+            // and the camera stays where the person left it.
+            guard loadedDay != day else { return }
             load()
+            loadedDay = day
         }
         .onReturnToScreen {
             refreshAfterReturn()

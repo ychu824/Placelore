@@ -11,6 +11,7 @@ struct FrequentPlacesMapView: View {
     @State private var selectedPlace: Place?
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var hasInitializedCamera = false
+    @State private var hasOpened = false
     @State private var lastCamera: MapCamera?
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var cachedAnnotations: [any MapAnnotationItem] = []
@@ -122,7 +123,13 @@ struct FrequentPlacesMapView: View {
         }
         .task {
             viewModel.refresh(places: places)
-            openOnPlaces()
+            // Once. This runs again when a place's screen is popped, and the
+            // camera stays where the person left it. Not `hasInitializedCamera`:
+            // the map can report its first region before this runs.
+            if !hasOpened {
+                hasOpened = true
+                openOnPlaces()
+            }
             rebuildAnnotations()
         }
         // The new map that replaces the one removed in the background starts
