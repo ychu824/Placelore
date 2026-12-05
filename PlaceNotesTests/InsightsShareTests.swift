@@ -1,6 +1,7 @@
 import XCTest
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 @testable import PlaceNotes
 
 @MainActor
@@ -114,6 +115,36 @@ final class InsightsShareTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(content.topPlaces.last?.share), 1.0 / 3, accuracy: 0.001)
     }
 
+    // MARK: - The list of top places
+
+    func testTheListGivesEachPlaceItsStaysItsTimeAndItsShare() throws {
+        let rows = InsightsShare.rows(of: novemberReport(), locale: en, bundle: try bundle("en"))
+
+        XCTAssertEqual(rows.map(\.name), ["Cafe", "Office"])
+        XCTAssertEqual(rows.map(\.stays), ["3 stays", "1 stay"])
+        XCTAssertEqual(rows.map(\.time), ["2h 15m", "20m"])
+        XCTAssertEqual(rows.first?.share, 1)
+        XCTAssertEqual(try XCTUnwrap(rows.last?.share), 1.0 / 3, accuracy: 0.001)
+        XCTAssertEqual(rows.map(\.id), rows.map(\.place.id))
+    }
+
+    /// "2h 15m" is read aloud letter by letter, or as meters.
+    func testARowOfTheListIsSpokenInWholeWords() throws {
+        let rows = InsightsShare.rows(of: novemberReport(), locale: en, bundle: try bundle("en"))
+
+        XCTAssertEqual(rows.map(\.spoken), ["Cafe, 3 stays, 2 hours, 15 minutes", "Office, 1 stay, 20 minutes"])
+    }
+
+    func testThePictureCarriesItsHeadings() throws {
+        let english = try content(of: novemberReport())
+        let chinese = try content(of: novemberReport(), "zh-Hans")
+
+        XCTAssertEqual(english.topPlacesTitle, "Top Places")
+        XCTAssertEqual(english.timeOfDayTitle, "Visits by Time of Day")
+        XCTAssertEqual(chinese.topPlacesTitle, "最常去的地点")
+        XCTAssertEqual(chinese.timeOfDayTitle, "各时段到访")
+    }
+
     func testAPlaceIsNamedAsTheReaderNamedIt() throws {
         let cafe = place("Blue Bottle Coffee", nickname: "Corner cafe", stays: [(3, 9, 60)])
 
@@ -161,6 +192,9 @@ final class InsightsShareTests: XCTestCase {
         try context.save()
 
         XCTAssertEqual(try content(of: report).topPlaces.map(\.name), ["Office"])
+        let rows = InsightsShare.rows(of: report, locale: en, bundle: try bundle("en"))
+        XCTAssertEqual(rows.map(\.name), ["Office"])
+        XCTAssertTrue(rows.allSatisfy(\.place.isLive))
     }
 
     func testThePictureIsNamedAfterItsMonth() throws {
@@ -216,6 +250,26 @@ final class InsightsShareTests: XCTestCase {
         let data = try XCTUnwrap(try picture(.light).pngData())
 
         XCTAssertEqual(Array(data.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
+    }
+
+    /// As the share sheet gets it: through the representation, to a file.
+    /// The system could add the type's extension to a name that has it.
+    func testThePictureIsHandedOverAsAPNGFileNamedAfterItsMonth() async throws {
+        guard #available(iOS 18.2, *) else {
+            throw XCTSkip("a test cannot ask a transferable for its data before iOS 18.2")
+        }
+        let picture = try picture(.light)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let data = try await picture.exported(as: .png)
+        let file = try await picture.export(to: folder, contentType: .png)
+
+        XCTAssertEqual(Array(data.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
+        XCTAssertEqual(picture.suggestedFilename, picture.content.fileName)
+        XCTAssertEqual(file.lastPathComponent, picture.content.fileName)
+        XCTAssertEqual(try Data(contentsOf: file), data)
     }
 
     func testAMonthWithoutTopPlacesIsStillDrawn() throws {

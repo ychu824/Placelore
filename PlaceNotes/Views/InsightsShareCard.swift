@@ -27,13 +27,14 @@ struct InsightsShareCard: View {
 
             if !content.topPlaces.isEmpty {
                 InsightsShareTopPlaces(
+                    title: content.topPlacesTitle,
                     places: content.topPlaces,
                     barWidth: InsightsShareImage.width - 2 * (Self.margin + Theme.Spacing.cardPadding)
                 )
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            InsightsShareTimeOfDay(slots: content.timeOfDay)
+            InsightsShareTimeOfDay(title: content.timeOfDayTitle, slots: content.timeOfDay)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Self.margin)
@@ -74,12 +75,13 @@ private struct InsightsShareTiles: View {
 }
 
 private struct InsightsShareTopPlaces: View {
+    let title: String
     let places: [InsightsShareContent.TopPlace]
     let barWidth: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.cardGap) {
-            Text("Top Places")
+            Text(title)
                 .font(.headline)
                 .foregroundStyle(.theme(.textPrimary))
 
@@ -114,11 +116,12 @@ private struct InsightsShareTopPlaces: View {
 private struct InsightsShareTimeOfDay: View {
     private static let tallest: CGFloat = 72
 
+    let title: String
     let slots: [InsightsShareContent.TimeSlot]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.cardGap) {
-            Text("Visits by Time of Day")
+            Text(title)
                 .font(.headline)
                 .foregroundStyle(.theme(.textPrimary))
 

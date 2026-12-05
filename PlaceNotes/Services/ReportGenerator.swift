@@ -27,22 +27,26 @@ struct MonthlyReport: Identifiable {
     let placesVisited: Int
     /// Places whose first stay ever began in this month.
     let newPlaces: Int
-    /// The longest run of days in this month on each of which a stay began.
+    /// The longest run of days in this month during each of which a stay
+    /// was under way.
     let longestStreakDays: Int
 
     var isEmpty: Bool { totalVisits == 0 }
 
     /// Changes whenever the visits a report is built from change: one more
     /// or one fewer, a stay that got longer, or a visit moved to another
-    /// place, which leaves both totals as they were.
+    /// place, which leaves both totals as they were. And when a place is
+    /// renamed: the report lists its places by the names they had.
     static func dataKey(for places: [Place]) -> [Int] {
         var minutes = 0
         var visitsPerPlace: [Int] = []
+        var names = Hasher()
         for place in places {
             visitsPerPlace.append(place.visits.count)
             minutes += place.visits.reduce(0) { $0 + $1.durationMinutes }
+            names.combine(place.displayName)
         }
-        return [minutes] + visitsPerPlace
+        return [minutes, names.finalize()] + visitsPerPlace
     }
 }
 
@@ -94,6 +98,7 @@ final class ReportGenerator {
         places: [Place],
         minStayMinutes: Int,
         referenceDate: Date = Date(),
+        now: Date = Date(),
         calendar: Calendar = .current
     ) -> MonthlyReport {
         guard let month = calendar.dateInterval(of: .month, for: referenceDate) else {
@@ -130,7 +135,9 @@ final class ReportGenerator {
                 if range.contains(arrival) {
                     visitsInMonth.append(visit)
                     isVisited = true
-                    days.insert(calendar.component(.day, from: arrival))
+                }
+                if let underWay = Self.days(of: visit, in: month, now: now, calendar: calendar) {
+                    days.formUnion(underWay)
                 }
             }
             if isVisited {
@@ -164,6 +171,28 @@ final class ReportGenerator {
             newPlaces: newPlaces,
             longestStreakDays: longestRun(in: days)
         )
+    }
+
+    /// The days of the month during which the stay was under way, by their
+    /// numbers: a weekend spent in one place is two days there, though no
+    /// stay began on the second. A stay still open runs until now; one the
+    /// tracker lost is known for the day it began alone.
+    private static func days(of visit: Visit, in month: DateInterval, now: Date, calendar: Calendar) -> ClosedRange<Int>? {
+        let arrival = visit.arrivalDate
+        let end: Date
+        if let departure = visit.departureDate {
+            end = departure
+        } else if now.timeIntervalSince(arrival) < Visit.openStayMaximumAge {
+            end = now
+        } else {
+            end = arrival
+        }
+        guard arrival < month.end, arrival >= month.start || end > month.start else { return nil }
+        let first = max(arrival, month.start)
+        // The last instant of the stay and not the first after it: a stay
+        // that ends at midnight did not reach the next day.
+        let last = max(first, min(end, month.end).addingTimeInterval(-1))
+        return calendar.component(.day, from: first)...calendar.component(.day, from: last)
     }
 
     private static func longestRun(in days: Set<Int>) -> Int {

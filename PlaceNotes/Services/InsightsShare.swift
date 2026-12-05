@@ -10,6 +10,20 @@ struct InsightsTile: Equatable, Sendable {
     let symbol: String
 }
 
+/// One of a month's top places, as the screen and the shared picture list
+/// it. The texts are values: a row can outlast its place by a frame.
+struct InsightsPlaceRow: Identifiable {
+    let id: UUID
+    let place: Place
+    let name: String
+    let stays: String
+    let time: String
+    /// The name, the stays and the time in whole words.
+    let spoken: String
+    /// Of the stays of the first place.
+    let share: Double
+}
+
 /// What the shared picture of a month says, in values. It is drawn off the
 /// screen and after the report was built, and reads no model.
 struct InsightsShareContent: Equatable, Sendable {
@@ -29,7 +43,9 @@ struct InsightsShareContent: Equatable, Sendable {
 
     let month: String
     let tiles: [InsightsTile]
+    let topPlacesTitle: String
     let topPlaces: [TopPlace]
+    let timeOfDayTitle: String
     let timeOfDay: [TimeSlot]
 
     var fileName: String { "Placelore \(month).png" }
@@ -70,24 +86,37 @@ enum InsightsShare {
         ]
     }
 
-    static func content(of report: MonthlyReport, locale: Locale = .current, bundle: Bundle = .main) -> InsightsShareContent {
+    static func rows(of report: MonthlyReport, locale: Locale = .current, bundle: Bundle = .main) -> [InsightsPlaceRow] {
         // The report is kept while its tab is behind another one, and a
         // place can be deleted there.
         let ranked = report.topPlaces.filter(\.place.isLive).prefix(topPlaceLimit)
         let mostStays = ranked.first?.qualifiedStays ?? 0
+        return ranked.map { ranking in
+            let name = ranking.place.displayName
+            let stays = String(localized: "\(ranking.qualifiedStays) stays", bundle: bundle)
+            return InsightsPlaceRow(
+                id: ranking.place.id,
+                place: ranking.place,
+                name: name,
+                stays: stays,
+                time: DurationText.short(minutes: ranking.totalMinutes, bundle: bundle),
+                spoken: [name, stays, DurationText.spoken(minutes: ranking.totalMinutes, locale: locale)].joined(separator: ", "),
+                share: mostStays > 0 ? Double(ranking.qualifiedStays) / Double(mostStays) : 0
+            )
+        }
+    }
+
+    static func content(of report: MonthlyReport, locale: Locale = .current, bundle: Bundle = .main) -> InsightsShareContent {
         let counts = TimeOfDay.allCases.map { report.visitsByTimeOfDay[$0] ?? 0 }
         let busiest = counts.max() ?? 0
         return InsightsShareContent(
             month: report.month,
             tiles: tiles(of: report, locale: locale, bundle: bundle),
-            topPlaces: ranked.map { ranking in
-                InsightsShareContent.TopPlace(
-                    name: ranking.place.displayName,
-                    detail: String(localized: "\(ranking.qualifiedStays) stays", bundle: bundle)
-                        + " · " + DurationText.short(minutes: ranking.totalMinutes, bundle: bundle),
-                    share: mostStays > 0 ? Double(ranking.qualifiedStays) / Double(mostStays) : 0
-                )
+            topPlacesTitle: String(localized: "Top Places", bundle: bundle),
+            topPlaces: rows(of: report, locale: locale, bundle: bundle).map { row in
+                InsightsShareContent.TopPlace(name: row.name, detail: row.stays + " · " + row.time, share: row.share)
             },
+            timeOfDayTitle: String(localized: "Visits by Time of Day", bundle: bundle),
             timeOfDay: zip(TimeOfDay.allCases, counts).map { time, count in
                 InsightsShareContent.TimeSlot(
                     name: time.localizedName,

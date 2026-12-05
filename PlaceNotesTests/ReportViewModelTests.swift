@@ -34,8 +34,10 @@ final class ReportViewModelTests: XCTestCase {
     private func makeCafe() -> Place {
         let cafe = Place(name: "Cafe", latitude: 37.78, longitude: -122.41)
         context.insert(cafe)
+        // A day each: long enough to rank whatever the shortest stay is set
+        // to on the machine that runs this.
         for arrival in [moment(2025, 11, 3), moment(2025, 11, 20), moment(2025, 12, 2)] {
-            cafe.visits.append(Visit(arrivalDate: arrival, departureDate: arrival.addingTimeInterval(1800), place: cafe))
+            cafe.visits.append(Visit(arrivalDate: arrival, departureDate: arrival.addingTimeInterval(86_400), place: cafe))
         }
         return cafe
     }
@@ -133,6 +135,23 @@ final class ReportViewModelTests: XCTestCase {
         model.choose(startOfNovember, places: places, now: moment(2025, 12, 5), calendar: utc)
         XCTAssertEqual(model.shareContent?.month, model.report?.month)
         XCTAssertEqual(model.shareContent?.topPlaces.map(\.name), ["Cafe"])
+    }
+
+    func testTheTopPlacesListedAreOfTheMonthShown() {
+        let model = ReportViewModel()
+        let places = [makeCafe()]
+
+        model.refresh(places: places, now: moment(2025, 12, 5), calendar: utc)
+        XCTAssertEqual(model.topPlaces.map(\.stays), ["1 stay"])
+
+        model.choose(startOfNovember, places: places, now: moment(2025, 12, 5), calendar: utc)
+        XCTAssertEqual(model.topPlaces.map(\.name), ["Cafe"])
+        XCTAssertEqual(model.topPlaces.map(\.stays), ["2 stays"])
+
+        model.refresh(places: places, now: moment(2026, 1, 6), calendar: utc)
+        model.choose(startOfDecember, places: places, now: moment(2026, 1, 6), calendar: utc)
+        model.choose(moment(2026, 1, 1, 0), places: places, now: moment(2026, 1, 6), calendar: utc)
+        XCTAssertTrue(model.topPlaces.isEmpty, "January has no stays")
     }
 
     func testAMonthWithoutStaysHasNoPictureToShare() {

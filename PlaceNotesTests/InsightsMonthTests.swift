@@ -46,10 +46,71 @@ final class InsightsMonthTests: XCTestCase {
         return place
     }
 
-    private func report(_ places: [Place], for month: Date, in calendar: Calendar? = nil) -> MonthlyReport {
+    private func report(_ places: [Place], for month: Date, in calendar: Calendar? = nil, now: Date? = nil) -> MonthlyReport {
         ReportGenerator.generateMonthlyReport(
-            places: places, minStayMinutes: 10, referenceDate: month, calendar: calendar ?? utc
+            places: places, minStayMinutes: 10, referenceDate: month, now: now ?? month, calendar: calendar ?? utc
         )
+    }
+
+    @discardableResult
+    private func stay(at place: Place, from arrival: Date, to departure: Date?) -> Visit {
+        let visit = Visit(arrivalDate: arrival, departureDate: departure, place: place)
+        place.visits.append(visit)
+        return visit
+    }
+
+    // MARK: - A streak is of days with a stay, not of days on which one began
+
+    /// Friday evening to Monday morning in one place is four days there.
+    func testAStayOverSeveralDaysCountsForEachOfThem() {
+        let home = place("Home", at: [])
+        stay(at: home, from: moment(2026, 11, 6, 18), to: moment(2026, 11, 9, 8))
+
+        XCTAssertEqual(report([home], for: moment(2026, 11, 15)).longestStreakDays, 4)
+    }
+
+    func testAStayThatEndsAtMidnightDoesNotReachTheNextDay() {
+        let cafe = place("Cafe", at: [moment(2026, 11, 5)])
+        stay(at: cafe, from: moment(2026, 11, 3, 20), to: moment(2026, 11, 4, 0))
+
+        XCTAssertEqual(report([cafe], for: moment(2026, 11, 15)).longestStreakDays, 1)
+    }
+
+    func testAStayBegunTheMonthBeforeCountsForItsDaysInEachMonth() {
+        let hotel = place("Hotel", at: [moment(2026, 11, 3)])
+        stay(at: hotel, from: moment(2026, 10, 30, 15), to: moment(2026, 11, 2, 11))
+
+        XCTAssertEqual(report([hotel], for: moment(2026, 11, 15)).longestStreakDays, 3, "the 1st, the 2nd and the 3rd")
+        XCTAssertEqual(report([hotel], for: moment(2026, 10, 15)).longestStreakDays, 2, "the 30th and the 31st")
+    }
+
+    /// Left on the last day of October: nothing of it is in November.
+    func testAStayOverBeforeTheMonthBeganCountsForNoneOfItsDays() {
+        let hotel = place("Hotel", at: [moment(2026, 11, 2)])
+        stay(at: hotel, from: moment(2026, 10, 30, 15), to: moment(2026, 11, 1, 0))
+
+        XCTAssertEqual(report([hotel], for: moment(2026, 11, 15)).longestStreakDays, 1)
+    }
+
+    func testAStayOfTheMonthAfterCountsForNoneOfThisMonthsDays() {
+        let cafe = place("Cafe", at: [moment(2026, 11, 3), moment(2026, 11, 5), moment(2026, 12, 4)])
+
+        XCTAssertEqual(report([cafe], for: moment(2026, 11, 15)).longestStreakDays, 1)
+    }
+
+    func testAStayStillOpenCountsUpToNow() {
+        let home = place("Home", at: [])
+        stay(at: home, from: moment(2026, 11, 10, 9), to: nil)
+
+        XCTAssertEqual(report([home], for: moment(2026, 11, 15), now: moment(2026, 11, 11, 20)).longestStreakDays, 2)
+    }
+
+    /// Open for ten days: the tracker lost it, and nobody knows when it ended.
+    func testAStayTheTrackerLostCountsForTheDayItBegan() {
+        let home = place("Home", at: [])
+        stay(at: home, from: moment(2026, 11, 10, 9), to: nil)
+
+        XCTAssertEqual(report([home], for: moment(2026, 11, 15), now: moment(2026, 11, 20, 9)).longestStreakDays, 1)
     }
 
     // MARK: - The month

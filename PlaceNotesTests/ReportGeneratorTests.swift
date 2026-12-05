@@ -265,6 +265,21 @@ final class ReportGeneratorTests: XCTestCase {
         XCTAssertNotEqual(MonthlyReport.dataKey(for: [cafe, office]), before)
     }
 
+    /// The report lists its places by the names they had when it was built.
+    func testTheDataKeyChangesWhenAPlaceIsRenamed() {
+        let cafe = makePlace("Cafe", visitAt: date(2026, 11, 10), minutes: 30)
+        let office = makePlace("Office", visitAt: date(2026, 11, 11), minutes: 30)
+        let before = MonthlyReport.dataKey(for: [cafe, office])
+
+        office.nickname = "Work"
+        let renamed = MonthlyReport.dataKey(for: [cafe, office])
+        XCTAssertNotEqual(renamed, before)
+        XCTAssertEqual(renamed, MonthlyReport.dataKey(for: [cafe, office]))
+
+        office.nickname = nil
+        XCTAssertEqual(MonthlyReport.dataKey(for: [cafe, office]), before)
+    }
+
     func testFrequentPlacesWithAnEndBeforeTheStartAreEmpty() {
         let cafe = makePlace("Cafe", visitAt: date(2026, 11, 10), minutes: 30)
 

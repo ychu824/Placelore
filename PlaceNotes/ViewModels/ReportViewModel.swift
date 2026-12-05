@@ -9,6 +9,9 @@ final class ReportViewModel: ObservableObject {
     /// while the screen is drawn: the screen is drawn again before a deleted
     /// place has left the report. Nil for a month without stays.
     @Published private(set) var shareContent: InsightsShareContent?
+    /// The month's top places, their texts read when the report is built
+    /// for the same reason.
+    @Published private(set) var topPlaces: [InsightsPlaceRow] = []
 
     /// Nil while the current month is shown: the report then moves on with
     /// the calendar.
@@ -34,10 +37,12 @@ final class ReportViewModel: ObservableObject {
             places: places,
             minStayMinutes: settings.minStayMinutes,
             referenceDate: chosenMonth ?? now,
+            now: now,
             calendar: calendar
         )
         self.report = report
         shareContent = report.isEmpty ? nil : InsightsShare.content(of: report)
+        topPlaces = InsightsShare.rows(of: report)
     }
 
     func choose(_ month: Date, places: [Place], now: Date = Date(), calendar: Calendar = .current) {
