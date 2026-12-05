@@ -3463,6 +3463,16 @@
           }
         }
       }
+    },
+    "Opens the place" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开这个地点"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

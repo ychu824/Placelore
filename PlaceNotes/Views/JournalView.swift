@@ -56,12 +56,16 @@ struct JournalView: View {
 /// follows is scrolled, and it follows one of the two: back from Photos it
 /// stayed clear over a scrolled timeline, rows showing through the title.
 /// From iOS 26 the bar is glass and each scroll view fades under it itself.
+/// The bar takes the screen's own ground: the system's material is a
+/// different grey from it in the dark.
 private struct SolidBarBeforeGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content
         } else {
-            content.toolbarBackground(.visible, for: .navigationBar)
+            content
+                .toolbarBackground(.theme(.background), for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
         }
     }
 }

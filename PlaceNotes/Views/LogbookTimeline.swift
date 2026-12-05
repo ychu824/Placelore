@@ -21,11 +21,16 @@ struct LogbookTimeline: View {
     @State private var selectedPlace: Place?
     @State private var stayForNote: Visit?
 
-    /// Re-runs the refresh when a visit is added anywhere, and when a stay
-    /// closes: only then is it known whether it was long enough to list.
-    /// Keying on `places.count` alone misses both.
+    /// Re-runs the refresh when a visit is added anywhere, when a stay
+    /// closes (only then is it known whether it was long enough to list),
+    /// and when a note is written: a note lists a stay that was too short.
+    /// Keying on `places.count` alone misses all three.
     private var visitRefreshKey: [Int] {
-        [places.reduce(0) { $0 + $1.visits.count }, openVisits.count]
+        [
+            places.reduce(0) { $0 + $1.visits.count },
+            places.reduce(0) { $0 + $1.journalEntries.count },
+            openVisits.count,
+        ]
     }
 
     private var feedbackVerdictsByVisit: [UUID: PredictionVerdict] {
@@ -35,10 +40,10 @@ struct LogbookTimeline: View {
     private var rowActions: LogbookRowActions {
         let feedbackIsOn = settings.predictionFeedbackEnabled
         return LogbookRowActions(
+            // The verdict reaches the row through the query. Building the
+            // list again for it sent the reader back to the top.
             markAccurate: feedbackIsOn ? { visit in
                 PredictionFeedbackRecorder.record(.accurate, for: visit, in: modelContext)
-                refresh()
-                refreshID = UUID()
             } : nil,
             openFeedback: feedbackIsOn ? { visitForFeedback = $0 } : nil,
             showDay: { trajectoryDay = Calendar.current.startOfDay(for: $0.arrivalDate) },
@@ -52,6 +57,8 @@ struct LogbookTimeline: View {
     var body: some View {
         let verdicts = feedbackVerdictsByVisit
         let actions = rowActions
+        let today = viewModel.today
+        let sections = viewModel.sections
         List {
             Section {
                 JournalStatusLine()
@@ -65,7 +72,9 @@ struct LogbookTimeline: View {
                 onAddNote: { stayForNote = $0 }
             )
 
-            if viewModel.isEmpty {
+            if !viewModel.hasLoaded {
+                // Not known to be empty yet: saying so would flash by.
+            } else if today.isEmpty && sections.isEmpty {
                 Section {
                     LogbookEmptyState()
                         .frame(maxWidth: .infinity, minHeight: 360)
@@ -73,9 +82,9 @@ struct LogbookTimeline: View {
                 }
                 .listRowBackground(Color.clear)
             } else {
-                if !viewModel.today.isEmpty {
+                if !today.isEmpty {
                     Section {
-                        LogbookRows(visits: viewModel.today, isUnderToday: true, verdicts: verdicts, actions: actions)
+                        LogbookRows(visits: today, isUnderToday: true, verdicts: verdicts, actions: actions)
                     } header: {
                         TodayHeader {
                             trajectoryDay = Calendar.current.startOfDay(for: Date())
@@ -83,7 +92,7 @@ struct LogbookTimeline: View {
                     }
                     .themeListRow()
                 }
-                ForEach(viewModel.sections) { section in
+                ForEach(sections) { section in
                     LogbookSectionView(section: section, verdicts: verdicts, actions: actions) { trip in
                         selectedTrip = trip
                     }
@@ -144,8 +153,10 @@ struct LogbookTimeline: View {
         // Presented from here and not from the card: the card goes when the
         // stay closes, and would take a half-written note with it.
         .sheet(item: $stayForNote) { stay in
-            if let place = stay.place {
+            if stay.isLive, let place = stay.place, place.isLive {
                 JournalEntryEditorView(place: place, visit: stay)
+            } else {
+                ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
             }
         }
         .alert("Delete Visit?", isPresented: $showDeleteConfirmation) {
@@ -247,6 +258,7 @@ private struct TodayHeader: View {
     private var title: some View {
         Label("Today", systemImage: "sun.max")
             .logbookHeader()
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var routeButton: some View {
@@ -289,7 +301,7 @@ private struct LogbookRows: View {
                     Button {
                         actions.showDay(visit)
                     } label: {
-                        Label("Map", systemImage: "map")
+                        Label("Day route", systemImage: "map")
                     }
                     .tint(Color.theme(.accentSolid))
                 }

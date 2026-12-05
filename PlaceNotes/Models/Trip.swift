@@ -43,6 +43,21 @@ enum LogbookSection: Identifiable {
         }
     }
 
+    /// Nil when nothing of the section is left. A trip is drawn from all of
+    /// its stays, so one that lost any waits for the refresh to rebuild it.
+    var withoutDeletedStays: LogbookSection? {
+        switch self {
+        case .trip(let trip):
+            return trip.visits.allSatisfy(\.isLive) ? self : nil
+        case .thisWeek(let visits):
+            let live = visits.filter(\.isLive)
+            return live.isEmpty ? nil : .thisWeek(live)
+        case .earlier(let year, let month, let visits):
+            let live = visits.filter(\.isLive)
+            return live.isEmpty ? nil : .earlier(year: year, month: month, visits: live)
+        }
+    }
+
     var representativeDate: Date {
         let cal = Calendar.current
         switch self {

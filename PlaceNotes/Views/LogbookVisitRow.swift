@@ -12,21 +12,31 @@ struct LogbookVisitRow: View {
     var onOpenFeedback: (() -> Void)?
 
     var body: some View {
-        let note = StayEntries.note(for: visit)
+        // The delete of a stay draws its row again before the list has let
+        // go of it.
+        if visit.isLive, place.isLive {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let note = isUnderToday ? StayEntries.note(for: visit) : nil
+        let hasPhoto = !isUnderToday && StayEntries.photoCount(for: visit) > 0
         VStack(alignment: .leading, spacing: 6) {
             PlaceRowLayout(glyph: PlaceGlyph(place: place)) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(place.displayName)
                             .font(.body.weight(.medium))
-                        if !isUnderToday, (note?.photoCount ?? 0) > 0 {
+                        if hasPhoto {
                             Image(systemName: "camera.fill")
                                 .font(.caption2)
                                 .foregroundStyle(.theme(.textSecondary))
                         }
                     }
 
-                    if isUnderToday, let note {
+                    if let note {
                         StayNoteLine(note: note)
                     } else {
                         PlaceSubtitle(category: place.category, location: place.city)
@@ -103,17 +113,26 @@ struct LogbookVisitRow: View {
 /// What was written and photographed during a stay, in one line. The
 /// count stays whole when the text is cut short.
 private struct StayNoteLine: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let note: StayNote
 
     var body: some View {
-        HStack(spacing: 4) {
+        // At the accessibility sizes the count leaves the text no room on
+        // its line.
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 4))
+        layout {
             if let line = note.firstLine {
                 Text(line)
-                    .lineLimit(1)
+                    .lineLimit(isStacked ? 2 : 1)
             }
             if note.photoCount > 0 {
-                if note.firstLine != nil {
+                if note.firstLine != nil, !isStacked {
                     Text(verbatim: "·")
+                        .accessibilityHidden(true)
                 }
                 Text("\(note.photoCount) photos")
                     .lineLimit(1)
@@ -137,13 +156,39 @@ private struct VisitTimeColumn: View {
             Text(showsDay ? DateText.dayAndTime(visit.arrivalDate) : DateText.time(visit.arrivalDate))
                 .font(.caption)
                 .foregroundStyle(.theme(.textSecondary))
-            Text(visit.effectiveDurationString(cappedAt: nextSameDayArrival))
-                .font(.themeNumeral(.caption))
-                .foregroundStyle(.theme(.accent))
+            VisitDuration(visit: visit, cap: nextSameDayArrival)
             #if DEBUG
             ConfidenceBadge(confidence: visit.confidence, accuracy: visit.medianAccuracyMeters)
             #endif
         }
+    }
+}
+
+/// A stay still open grows by the minute, as the card above the list does.
+/// A closed one is drawn once.
+private struct VisitDuration: View {
+    @Environment(\.isOnScreen) private var isOnScreen
+
+    let visit: Visit
+    let cap: Date?
+
+    var body: some View {
+        if visit.departureDate == nil, cap == nil {
+            TimelineView(.animation(minimumInterval: 60, paused: !isOnScreen)) { context in
+                Text(visit.effectiveDurationString(cappedAt: nil, now: context.date))
+                    .visitDurationStyle()
+            }
+        } else {
+            Text(visit.effectiveDurationString(cappedAt: cap))
+                .visitDurationStyle()
+        }
+    }
+}
+
+private extension Text {
+    func visitDurationStyle() -> some View {
+        font(.themeNumeral(.caption))
+            .foregroundStyle(.theme(.accent))
     }
 }
 

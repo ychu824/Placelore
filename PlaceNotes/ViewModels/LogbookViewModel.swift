@@ -5,8 +5,16 @@ import os
 
 @MainActor
 final class LogbookViewModel: ObservableObject {
-    @Published var sections: [LogbookSection] = []
-    @Published private(set) var today: [Visit] = []
+    @Published private var loadedSections: [LogbookSection] = []
+    @Published private var loadedToday: [Visit] = []
+    /// Whether the logbook is empty is only known after the first refresh.
+    @Published private(set) var hasLoaded = false
+
+    /// What the last refresh found, less what was deleted since: a view can
+    /// be drawn between a delete and the refresh that follows it, and a
+    /// deleted stay must not reach a row.
+    var sections: [LogbookSection] { loadedSections.compactMap(\.withoutDeletedStays) }
+    var today: [Visit] { loadedToday.filter(\.isLive) }
 
     var isEmpty: Bool { sections.isEmpty && today.isEmpty }
 
@@ -18,20 +26,23 @@ final class LogbookViewModel: ObservableObject {
         let allVisits = places.flatMap { $0.visits }
         let minStay = settings.minStayMinutes
         let filtered = allVisits.filter {
-            $0.isQuickCapture || !$0.journalEntries.isEmpty || $0.durationMinutes >= minStay
+            $0.isQuickCapture
+                || !$0.journalEntries.isEmpty
+                || $0.effectiveDurationMinutes(cappedAt: nil, now: referenceDate) >= minStay
         }
         let sortedAsc = filtered.sorted { $0.arrivalDate < $1.arrivalDate }
 
         // Read straight from the stays, not from the partition below: a stay
         // on a trip is still something that happened today.
-        today = sortedAsc
+        loadedToday = sortedAsc
             .filter { Calendar.current.isDate($0.arrivalDate, inSameDayAs: referenceDate) }
             .reversed()
+        hasLoaded = true
 
         let home = resolveHome(settings: settings, allVisitsSortedAsc: sortedAsc, referenceDate: referenceDate)
 
         guard let home else {
-            sections = []
+            loadedSections = []
             return
         }
 
@@ -44,7 +55,7 @@ final class LogbookViewModel: ObservableObject {
 
         logger.info("partition produced \(result.trips.count) trips, \(result.loose.count) loose visits")
 
-        sections = assembleSections(trips: result.trips, loose: result.loose, referenceDate: referenceDate)
+        loadedSections = assembleSections(trips: result.trips, loose: result.loose, referenceDate: referenceDate)
     }
 
     private func resolveHome(

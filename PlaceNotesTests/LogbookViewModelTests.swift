@@ -6,6 +6,31 @@ import SwiftData
 @MainActor
 final class LogbookViewModelTests: XCTestCase {
 
+    private var savedSettings: (Double?, Double?, Date?, Int, Double, Int)?
+
+    /// `makeSettings` writes to the shared settings, which outlive the test.
+    override func setUp() {
+        super.setUp()
+        let settings = AppSettings.shared
+        savedSettings = (
+            settings.homeLatitude, settings.homeLongitude, settings.homeCentroidComputedAt,
+            settings.tripMinDays, settings.tripMinDistanceKm, settings.minStayMinutes
+        )
+    }
+
+    override func tearDown() {
+        if let savedSettings {
+            let settings = AppSettings.shared
+            settings.homeLatitude = savedSettings.0
+            settings.homeLongitude = savedSettings.1
+            settings.homeCentroidComputedAt = savedSettings.2
+            settings.tripMinDays = savedSettings.3
+            settings.tripMinDistanceKm = savedSettings.4
+            settings.minStayMinutes = savedSettings.5
+        }
+        super.tearDown()
+    }
+
     private func makeContainer() -> ModelContainer {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         return try! ModelContainer(
@@ -203,6 +228,57 @@ final class LogbookViewModelTests: XCTestCase {
         let viewModel = refreshed([home], home: home, minStay: 10, at: date(2026, 5, 26, 18))
 
         XCTAssertEqual(viewModel.today.map(\.id), [longEnough.id])
+    }
+
+    func testNothingIsLoadedUntilTheFirstRefresh() {
+        let viewModel = LogbookViewModel()
+        XCTAssertFalse(viewModel.hasLoaded)
+
+        viewModel.refresh(places: [], settings: makeSettings(), referenceDate: date(2026, 5, 26))
+
+        XCTAssertTrue(viewModel.hasLoaded)
+    }
+
+    /// Arrived in the evening and still there in the morning: it is where
+    /// the person is, so it cannot drop out of the logbook at midnight.
+    func testAStayStillOpenFromLastNightStaysInTheLogbook() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        let lastNight = makeVisit(arrival: date(2026, 5, 25, 18), departure: nil, place: home)
+
+        let viewModel = refreshed([home], home: home, minStay: 10, at: date(2026, 5, 26, 7))
+
+        XCTAssertTrue(viewModel.today.isEmpty)
+        XCTAssertEqual(thisWeek(in: viewModel)?.map(\.id), [lastNight.id])
+    }
+
+    func testAStayLeftOpenForDaysIsNotInTheLogbook() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        makeVisit(arrival: date(2026, 5, 23, 18), departure: nil, place: home)
+
+        let viewModel = refreshed([home], home: home, minStay: 10, at: date(2026, 5, 26, 7))
+
+        XCTAssertTrue(viewModel.isEmpty)
+    }
+
+    /// A rolling 24 hours would put both of these under Today.
+    func testTodayStartsAtMidnight() {
+        let container = makeContainer()
+        let home = makePlace(in: container, name: "Home", lat: 40.7128, lon: -74.0060)
+        let calendar = Calendar.current
+        let midnight = calendar.startOfDay(for: date(2026, 5, 26))
+        let lateLastNight = makeVisit(
+            arrival: midnight.addingTimeInterval(-3600), departure: midnight.addingTimeInterval(-1200), place: home
+        )
+        let afterMidnight = makeVisit(
+            arrival: midnight.addingTimeInterval(300), departure: midnight.addingTimeInterval(1200), place: home
+        )
+
+        let viewModel = refreshed([home], home: home, at: midnight.addingTimeInterval(1800))
+
+        XCTAssertEqual(viewModel.today.map(\.id), [afterMidnight.id])
+        XCTAssertEqual(thisWeek(in: viewModel)?.map(\.id), [lateLastNight.id])
     }
 
     func testALogbookWithNothingInItIsEmpty() {

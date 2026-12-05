@@ -13,21 +13,65 @@ enum StayEntries {
     static let windowSeconds: TimeInterval = 5 * 60
 
     static func belonging(to visit: Visit, now: Date = Date()) -> [JournalEntry] {
-        let start = visit.arrivalDate.addingTimeInterval(-windowSeconds)
-        let end = (visit.departureDate ?? now).addingTimeInterval(windowSeconds)
-        let untied = (visit.place?.journalEntries ?? []).filter { entry in
-            entry.visit == nil && entry.date >= start && entry.date <= end
+        guard visit.isLive else { return [] }
+        let tied = visit.journalEntries.filter(\.isLive)
+        guard let place = visit.place, place.isLive else {
+            return tied.sorted { $0.date < $1.date }
         }
-        return (visit.journalEntries + untied).sorted { $0.date < $1.date }
+        // The date first: at a busy place it rules out nearly every entry
+        // before anything else of the entry is read.
+        let untied = place.journalEntries.filter { entry in
+            guard entry.isLive else { return false }
+            let distance = gap(from: entry.date, to: visit, now: now)
+            return distance <= windowSeconds
+                && entry.visit == nil
+                && !hasNearerStay(to: entry.date, than: visit, at: distance, among: place.visits, now: now)
+        }
+        return (tied + untied).sorted { $0.date < $1.date }
     }
 
     static func note(for visit: Visit, now: Date = Date()) -> StayNote? {
         let entries = belonging(to: visit, now: now)
-        guard !entries.isEmpty else { return nil }
-        return StayNote(
+        let note = StayNote(
             firstLine: entries.lazy.compactMap(firstLine).first,
             photoCount: entries.reduce(0) { $0 + $1.photoAssetIdentifiers.count }
         )
+        // An entry saved with nothing in it is no note.
+        return note.firstLine == nil && note.photoCount == 0 ? nil : note
+    }
+
+    static func photoCount(for visit: Visit, now: Date = Date()) -> Int {
+        belonging(to: visit, now: now).reduce(0) { $0 + $1.photoAssetIdentifiers.count }
+    }
+
+    /// How far outside the stay a moment is; zero during it. A stay still
+    /// open ends now, or when it stopped being the current one.
+    private static func gap(from date: Date, to visit: Visit, now: Date) -> TimeInterval {
+        let end = visit.departureDate
+            ?? min(now, visit.arrivalDate.addingTimeInterval(Visit.openStayMaximumAge))
+        if date < visit.arrivalDate {
+            return visit.arrivalDate.timeIntervalSince(date)
+        }
+        return date > end ? date.timeIntervalSince(end) : 0
+    }
+
+    /// Two stays a few minutes apart both have the entry within their
+    /// margin. It goes to the nearer, and to the earlier when they are as
+    /// near, so that it is shown once.
+    private static func hasNearerStay(
+        to date: Date,
+        than visit: Visit,
+        at distance: TimeInterval,
+        among stays: [Visit],
+        now: Date
+    ) -> Bool {
+        guard distance > 0 else { return false }
+        return stays.contains { other in
+            guard other !== visit, other.isLive else { return false }
+            let otherDistance = gap(from: date, to: other, now: now)
+            return otherDistance < distance
+                || (otherDistance == distance && other.arrivalDate < visit.arrivalDate)
+        }
     }
 
     private static func firstLine(of entry: JournalEntry) -> String? {

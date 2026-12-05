@@ -161,9 +161,43 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
         let newest = makeOpenStay(in: container, arrivedBefore: base, by: 600)
         let older = makeOpenStay(in: container, arrivedBefore: base, by: 7200)
 
-        let found = CurrentlyAtFormatter.currentStay(among: [newest, older], userLocation: nil, now: base)
+        let found = CurrentlyAtFormatter.currentStay(among: [older, newest], userLocation: nil, now: base)
 
         XCTAssertEqual(found?.id, newest.id)
+    }
+
+    /// An older stay still open is one the tracker lost, even when the
+    /// newest cannot be the current one.
+    @MainActor
+    func testAnOlderOpenStayDoesNotStandInForTheNewest() throws {
+        let container = try makeContainer()
+        let older = makeOpenStay(in: container, arrivedBefore: base, by: 7200)
+        let newestElsewhere = makeOpenStay(in: container, arrivedBefore: base, by: 600, placed: false)
+
+        XCTAssertNil(CurrentlyAtFormatter.currentStay(among: [older, newestElsewhere], userLocation: nil, now: base))
+    }
+
+    func testSpokenElapsedSpellsOutTheUnits() {
+        let spoken = CurrentlyAtFormatter.spokenElapsed(
+            arrivalDate: base, now: base.addingTimeInterval(72 * 60), locale: american
+        )
+        XCTAssertTrue(spoken.contains("1 hour"), spoken)
+        XCTAssertTrue(spoken.contains("12 minutes"), spoken)
+    }
+
+    func testSpokenElapsedUnderAnHourHasNoHours() {
+        let spoken = CurrentlyAtFormatter.spokenElapsed(
+            arrivalDate: base, now: base.addingTimeInterval(59 * 60 + 30), locale: american
+        )
+        XCTAssertEqual(spoken, "59 minutes")
+    }
+
+    func testSpokenElapsedIsInThePersonsLanguage() {
+        let spoken = CurrentlyAtFormatter.spokenElapsed(
+            arrivalDate: base, now: base.addingTimeInterval(72 * 60), locale: Locale(identifier: "zh_Hans_CN")
+        )
+        XCTAssertTrue(spoken.contains("小时"), spoken)
+        XCTAssertTrue(spoken.contains("分钟"), spoken)
     }
 
     @MainActor

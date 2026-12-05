@@ -189,6 +189,20 @@ final class VisitTests: XCTestCase {
         XCTAssertLessThanOrEqual(mins, expectedMinutes + 1)
     }
 
+    func testAStayStillOpenFromTheDayBeforeLastsUntilNow() {
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 5, day: 26, hour: 7))!
+        let visit = Visit(arrivalDate: now.addingTimeInterval(-13 * 3600), departureDate: nil)
+        XCTAssertEqual(visit.effectiveDurationMinutes(cappedAt: nil, now: now), 13 * 60)
+    }
+
+    func testAStayLeftOpenForTwoDaysCountsAsNothing() {
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        let lost = Visit(arrivalDate: now.addingTimeInterval(-Visit.openStayMaximumAge), departureDate: nil)
+        let recent = Visit(arrivalDate: now.addingTimeInterval(-Visit.openStayMaximumAge + 60), departureDate: nil)
+        XCTAssertEqual(lost.effectiveDurationMinutes(cappedAt: nil, now: now), 0)
+        XCTAssertEqual(recent.effectiveDurationMinutes(cappedAt: nil, now: now), 48 * 60 - 1)
+    }
+
     // MARK: - Helpers
 
     private func makeVisit(hour: Int) -> Visit {

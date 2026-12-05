@@ -5,6 +5,7 @@ import UIKit
 struct JournalPhotoFeed: View {
     @EnvironmentObject var capture: CaptureRequester
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
 
     @Query(sort: \JournalEntry.date, order: .reverse)
     private var allEntries: [JournalEntry]
@@ -22,13 +23,15 @@ struct JournalPhotoFeed: View {
 
     @State private var selectedPhotoItem: PhotoFeedItem?
     @State private var pendingPlaceID: PersistentIdentifier?
+    /// What counts as new is measured from here. The feed is kept alive
+    /// behind the timeline, so the moment is taken again on each return.
+    @State private var now = Date()
 
     private static let pullThreshold: CGFloat = 120
     private static let scrollSpaceName = "journal-photo-scroll"
 
-    private var items: [PhotoFeedItem] { PhotoFeedItems.flatten(allEntries) }
-
     var body: some View {
+        let items = PhotoFeedItems.flatten(allEntries)
         ScrollView {
             GeometryReader { proxy in
                 Color.clear.preference(
@@ -44,7 +47,7 @@ struct JournalPhotoFeed: View {
             if items.isEmpty {
                 PhotoFeedEmptyState().frame(minHeight: 360)
             } else {
-                PhotoFeedGrid(items: items, now: Date()) { item in
+                PhotoFeedGrid(items: items, now: now) { item in
                     selectedPhotoItem = item
                 }
                 .padding(.horizontal, 4)
@@ -53,6 +56,17 @@ struct JournalPhotoFeed: View {
         .coordinateSpace(name: Self.scrollSpaceName)
         .onPreferenceChange(PhotoFeedScrollOffsetKey.self) { newOffset in
             handleScrollOffset(max(0, newOffset))
+        }
+        .onReturnToScreen {
+            now = Date()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                now = Date()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            now = Date()
         }
         .fullScreenCover(item: $selectedPhotoItem) { item in
             PhotoFeedViewer(item: item, pendingPlaceID: $pendingPlaceID)

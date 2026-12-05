@@ -61,15 +61,21 @@ final class Visit {
         effectiveDurationMinutes(cappedAt: nil)
     }
 
-    /// Pass the next visit's `arrivalDate` as `cap` so stranded past-day visits don't fall back to `Date()`.
-    func effectiveDurationMinutes(cappedAt cap: Date?) -> Int {
+    /// A stay still open after this long was never closed: the tracker lost it.
+    static let openStayMaximumAge: TimeInterval = 48 * 3600
+
+    /// A stay still open lasts until `now`, across midnight too: it is where
+    /// the person slept. One the tracker lost counts for nothing. Pass the
+    /// next visit's `arrivalDate` as `cap` when there is one; the stay had
+    /// ended by then.
+    func effectiveDurationMinutes(cappedAt cap: Date?, now: Date = Date()) -> Int {
         let end: Date
         if let departureDate {
             end = departureDate
         } else if let cap {
             end = cap
-        } else if Calendar.current.isDateInToday(arrivalDate) {
-            end = Date()
+        } else if now.timeIntervalSince(arrivalDate) < Self.openStayMaximumAge {
+            end = now
         } else {
             return 0
         }
@@ -80,8 +86,8 @@ final class Visit {
         DurationText.short(minutes: durationMinutes)
     }
 
-    func effectiveDurationString(cappedAt cap: Date?) -> String {
-        DurationText.short(minutes: effectiveDurationMinutes(cappedAt: cap))
+    func effectiveDurationString(cappedAt cap: Date?, now: Date = Date()) -> String {
+        DurationText.short(minutes: effectiveDurationMinutes(cappedAt: cap, now: now))
     }
 
     var timeOfDay: TimeOfDay {

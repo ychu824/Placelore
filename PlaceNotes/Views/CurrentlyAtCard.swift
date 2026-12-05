@@ -21,7 +21,12 @@ struct CurrentStaySection: View {
     let onOpenPlace: (Place) -> Void
     let onAddNote: (Visit) -> Void
 
+    /// Counts the stays on show that turned too old to be the current one.
+    /// Nothing else draws this again at that moment.
+    @State private var expiries = 0
+
     var body: some View {
+        let _ = expiries
         if let stay = CurrentlyAtFormatter.currentStay(
             among: openVisits,
             userLocation: locationManager.userLocation,
@@ -37,12 +42,26 @@ struct CurrentStaySection: View {
                     onAddPhoto: {
                         Task {
                             await capture.request(beginning: {
+                                // The camera's permission prompt can outlast the stay.
+                                guard stay.isLive, place.isLive else { return }
                                 quickCapture.beginCaptureForKnownPlace(place, visit: stay)
                             })
                         }
                     }
                 )
                 .listRowInsets(EdgeInsets())
+                .task(id: stay.persistentModelID) {
+                    let remaining = stay.arrivalDate
+                        .addingTimeInterval(CurrentlyAtFormatter.maximumAgeSeconds)
+                        .timeIntervalSinceNow
+                    guard remaining > 0 else { return }
+                    do {
+                        try await Task.sleep(for: .seconds(remaining))
+                    } catch {
+                        return
+                    }
+                    expiries += 1
+                }
             }
             .listRowBackground(Color.clear)
         }
@@ -100,6 +119,7 @@ struct CurrentlyAtCard: View {
                 }
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var nowAt: some View {
@@ -123,6 +143,10 @@ struct CurrentlyAtCard: View {
                 .foregroundStyle(.theme(.textPrimary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                // "1h 12m" is read letter by letter.
+                .accessibilityLabel(
+                    CurrentlyAtFormatter.spokenElapsed(arrivalDate: visit.arrivalDate, now: context.date)
+                )
         }
     }
 
@@ -137,9 +161,14 @@ struct CurrentlyAtCard: View {
                 DisclosureChevron()
                 Spacer(minLength: 0)
             }
+            // One line of the title is under 44 points tall. The shape to
+            // tap is taller than the line, and the card stays as it is.
+            .padding(.vertical, Theme.Spacing.small)
             .contentShape(Rectangle())
+            .padding(.vertical, -Theme.Spacing.small)
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Opens the place")
     }
 
     private var actions: some View {
@@ -163,6 +192,7 @@ struct CurrentlyAtCard: View {
 
 private struct CurrentlyAtAction: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isEnabled) private var isEnabled
 
     let title: LocalizedStringKey
     let systemImage: String
@@ -182,6 +212,8 @@ private struct CurrentlyAtAction: View {
                 .foregroundStyle(.theme(.accent))
                 .background(.theme(.fill), in: Capsule())
                 .contentShape(Capsule())
+                // A plain button does not dim itself while disabled.
+                .opacity(isEnabled ? 1 : 0.45)
         }
         .buttonStyle(.plain)
     }
@@ -212,9 +244,17 @@ enum CurrentlyAtFormatter {
         DurationText.short(minutes: Int(now.timeIntervalSince(arrivalDate)) / 60)
     }
 
+    /// The same span in whole words, for VoiceOver.
+    static func spokenElapsed(arrivalDate: Date, now: Date, locale: Locale = .current) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(arrivalDate)) / 60)
+        return Duration.seconds(minutes * 60).formatted(
+            .units(allowed: [.hours, .minutes], width: .wide).locale(locale)
+        )
+    }
+
     /// An open stay older than this was never closed; it is not where the
     /// user is now.
-    static let maximumAgeSeconds: TimeInterval = 48 * 3600
+    static let maximumAgeSeconds = Visit.openStayMaximumAge
 
     /// Only the newest open stay can be the current one: an older one that
     /// is still open is a stay the tracker lost, not a second place.
