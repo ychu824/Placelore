@@ -187,7 +187,7 @@ final class QuickCaptureServiceTests: XCTestCase {
         XCTAssertEqual(entries.first?.visit?.id, visitID)
     }
 
-    func testDeletingVisitCascadeDeletesLinkedJournalEntry() async throws {
+    func testDeletingACapturesStayDeletesItsEntry() async throws {
         let ctx = try makeContext()
         let place = Place(name: "Test Place", latitude: 37.78, longitude: -122.41)
         ctx.insert(place)
@@ -203,11 +203,11 @@ final class QuickCaptureServiceTests: XCTestCase {
         let visits = try ctx.fetch(FetchDescriptor<Visit>())
         XCTAssertEqual(visits.count, 1)
         let visit = try XCTUnwrap(visits.first)
-        ctx.delete(visit)
+        ModelDeletion.delete(visit, in: ctx)
         try ctx.save()
 
         let remainingEntries = try ctx.fetch(FetchDescriptor<JournalEntry>())
-        XCTAssertEqual(remainingEntries.count, 0, "JournalEntry should cascade-delete with its linked Visit")
+        XCTAssertEqual(remainingEntries.count, 0, "The entry goes with the stay it is tied to")
     }
 
     func testLogCaptureMergesIntoActiveVisit() async throws {
