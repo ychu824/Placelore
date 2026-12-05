@@ -192,7 +192,7 @@ struct PlaceRankingRow: View {
                 }
 
                 if let category = ranking.place.category, !category.isEmpty {
-                    Text(category)
+                    Text(PlaceCategorizer.localizedLabel(for: category))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

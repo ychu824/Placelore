@@ -144,7 +144,7 @@ enum TripDetector {
             if lhs.count != rhs.count { return lhs.count < rhs.count }
             return lhs.place.id.uuidString > rhs.place.id.uuidString
         })?.place
-        let title: String = topPlace?.city ?? topPlace?.name ?? "Trip"
+        let title: String = topPlace?.city ?? topPlace?.name ?? String(localized: "Trip")
 
         let id = stableUUID(start: first.arrivalDate, end: endDate)
 

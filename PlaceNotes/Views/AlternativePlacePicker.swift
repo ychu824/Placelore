@@ -29,7 +29,7 @@ struct AlternativePlacePicker: View {
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(.primary)
                                 if let category = place.category {
-                                    Text(category)
+                                    Text(PlaceCategorizer.localizedLabel(for: category))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -65,7 +65,7 @@ struct AlternativePlacePicker: View {
                                             .foregroundStyle(.primary)
                                         HStack(spacing: 6) {
                                             if let category = candidate.category {
-                                                Text(category)
+                                                Text(PlaceCategorizer.localizedLabel(for: category))
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }

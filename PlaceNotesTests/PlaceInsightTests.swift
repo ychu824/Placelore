@@ -3,6 +3,10 @@ import XCTest
 
 final class PlaceInsightTests: XCTestCase {
 
+    override func setUpWithError() throws {
+        try XCTSkipUnless(Bundle.main.preferredLocalizations.first == "en", "these expectations are the English copy")
+    }
+
     private func utcCalendar() -> Calendar {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!

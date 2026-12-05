@@ -443,7 +443,7 @@ struct PlaceDetailSheet: View {
                     }
 
                     if let category = place.category {
-                        Text(category)
+                        Text(PlaceCategorizer.localizedLabel(for: category))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -573,7 +573,7 @@ struct CategoryPickerSheet: View {
                     HStack(spacing: 8) {
                         Text(place.emoji)
                             .font(.title)
-                        Text(place.category ?? "Uncategorized")
+                        Text(PlaceCategorizer.localizedLabel(for: place.category))
                             .font(.headline)
                         Spacer()
                         Text("Current")
@@ -600,7 +600,7 @@ struct CategoryPickerSheet: View {
                                 VStack(spacing: 4) {
                                     Text(PlaceCategorizer.emoji(for: entry.label))
                                         .font(.title2)
-                                    Text(entry.label)
+                                    Text(PlaceCategorizer.localizedLabel(for: entry.label))
                                         .font(.caption2)
                                         .lineLimit(1)
                                 }

@@ -98,7 +98,7 @@ struct PlaceDetailView: View {
 
                 HStack(spacing: 8) {
                     if let category = place.category {
-                        Text(category)
+                        Text(PlaceCategorizer.localizedLabel(for: category))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }

@@ -49,7 +49,7 @@ struct LogbookVisitRow: View {
 
                     HStack(spacing: 8) {
                         if let category = place.category, !category.isEmpty {
-                            Text(category)
+                            Text(PlaceCategorizer.localizedLabel(for: category))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

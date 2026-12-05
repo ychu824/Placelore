@@ -10,7 +10,7 @@ struct PolaroidThumbnailView: View {
     @State private var image: UIImage?
 
     private var placeName: String {
-        entry.place?.displayName ?? "Place"
+        entry.place?.displayName ?? String(localized: "Place")
     }
 
     private var firstAssetId: String? {

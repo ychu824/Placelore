@@ -37,7 +37,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Placelore 使用相机为您的访问和地点笔记添加照片。"
+            "value" : "Placelore 使用相机为你的到访记录和地点笔记添加照片。"
           }
         }
       }
@@ -54,7 +54,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Placelore 在后台使用您的位置以自动识别您访问的地点,即使不打开应用,您的日志也能保持更新。"
+            "value" : "Placelore 会在后台使用你的位置，自动识别你到访的地点，这样即使不打开 App，你的手帐也会保持更新。"
           }
         }
       }
@@ -71,7 +71,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Placelore 使用您的当前位置记录您正在访问的地点,并将其附加到您的笔记中。"
+            "value" : "Placelore 使用你的当前位置记录你所在的地点，并将其附加到你的笔记中。"
           }
         }
       }
@@ -88,7 +88,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当您选择“存储到‘照片’”时，Placelore 会将您的笔记照片添加到“照片”图库。"
+            "value" : "当你选择“存储到‘照片’”时，Placelore 会将你的笔记照片添加到“照片”图库。"
           }
         }
       }

@@ -4,6 +4,10 @@ import CoreLocation
 
 final class CurrentlyAtCardFormattersTests: XCTestCase {
 
+    override func setUpWithError() throws {
+        try XCTSkipUnless(Bundle.main.preferredLocalizations.first == "en", "these expectations are the English copy")
+    }
+
     private let base = Date(timeIntervalSince1970: 1_700_000_000)
 
     // Microsoft Building 109 / Overlake area

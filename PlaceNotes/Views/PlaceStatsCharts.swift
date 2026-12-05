@@ -100,7 +100,7 @@ struct PlaceStatsCharts: View {
     private var weekdayChart: some View {
         Chart(weekdayData) { bucket in
             BarMark(
-                x: .value("Day", bucket.label),
+                x: .value("Weekday", bucket.label),
                 y: .value("Visits", bucket.count)
             )
             .foregroundStyle(Color.accentColor)

@@ -157,12 +157,16 @@ enum PlaceInsight {
         return calendar.date(from: comps)
     }
 
-    private static func hourLabel(_ hour: Int) -> String {
+    static func hourLabel(_ hour: Int, bundle: Bundle = .main) -> String {
         switch hour {
-        case 0:        return String(localized: "midnight")
-        case 12:       return String(localized: "noon")
-        case 1...11:   return String(localized: "\(hour)am")
-        default:       return String(localized: "\(hour - 12)pm")
+        case 0:        return String(localized: "midnight", bundle: bundle)
+        case 12:       return String(localized: "noon", bundle: bundle)
+        // English only needs am and pm; Chinese names the part of the day,
+        // and "上午 3 点" or "下午 8 点" would read wrong.
+        case 1...5:    return String(localized: "insight.hour.beforeDawn", defaultValue: "\(hour)am", bundle: bundle)
+        case 6...11:   return String(localized: "insight.hour.morning", defaultValue: "\(hour)am", bundle: bundle)
+        case 13...17:  return String(localized: "insight.hour.afternoon", defaultValue: "\(hour - 12)pm", bundle: bundle)
+        default:       return String(localized: "insight.hour.evening", defaultValue: "\(hour - 12)pm", bundle: bundle)
         }
     }
 }

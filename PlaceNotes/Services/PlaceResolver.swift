@@ -208,6 +208,6 @@ enum PlaceResolver {
         if placemarks == nil {
             logger.warning("Reverse geocoding timed out or failed (\(latitude), \(longitude))")
         }
-        return GeoDetails(name: "Unknown Place", city: nil, state: nil)
+        return GeoDetails(name: String(localized: "Unknown Place"), city: nil, state: nil)
     }
 }

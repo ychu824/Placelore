@@ -17,6 +17,13 @@ final class NotificationManager {
         }
     }
 
+    static func milestoneText(placeName: String, count: Int, bundle: Bundle = .main) -> (title: String, body: String) {
+        (
+            String(localized: "Milestone Reached!", bundle: bundle),
+            String(localized: "You've visited \(placeName) \(count) times.", bundle: bundle)
+        )
+    }
+
     /// Checks if this visit triggers a milestone notification.
     /// A milestone fires when the place's qualified-stay count hits one of the configured thresholds.
     func checkMilestone(for place: Place, settings: AppSettings = .shared) {
@@ -25,8 +32,9 @@ final class NotificationManager {
         guard settings.milestoneVisitCounts.contains(count) else { return }
 
         let content = UNMutableNotificationContent()
-        content.title = "Milestone Reached!"
-        content.body = "You've visited \(place.name) \(count) times."
+        let text = Self.milestoneText(placeName: place.name, count: count)
+        content.title = text.title
+        content.body = text.body
         content.sound = .default
 
         let request = UNNotificationRequest(

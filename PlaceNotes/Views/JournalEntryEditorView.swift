@@ -40,7 +40,7 @@ struct JournalEntryEditorView: View {
                         }
 
                         if isLoadingPhotos {
-                            ProgressView("Adding photos...")
+                            ProgressView("Adding photos…")
                                 .frame(maxWidth: .infinity, alignment: .center)
                                 .padding()
                         }
@@ -71,7 +71,7 @@ struct JournalEntryEditorView: View {
                     // Body text
                     ZStack(alignment: .topLeading) {
                         if bodyText.isEmpty {
-                            Text("Write about your experience...")
+                            Text("Write about your experience…")
                                 .foregroundStyle(.tertiary)
                                 .padding(.top, 8)
                                 .padding(.leading, 4)

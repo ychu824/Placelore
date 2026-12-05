@@ -212,7 +212,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 次访问"
+            "value" : "%lld 次到访"
           }
         }
       }
@@ -334,7 +334,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "应用图标"
+            "value" : "App 图标"
           }
         }
       }
@@ -372,7 +372,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将此访问从“%@”更改为“%@”吗？"
+            "value" : "将此次到访从“%@”更改为“%@”吗？"
           }
         }
       }
@@ -382,7 +382,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除所有数据(调试)"
+            "value" : "清除所有数据（调试）"
           }
         }
       }
@@ -392,7 +392,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同时控制何时记录一次访问,以及哪些访问算作合格停留。数值越低记录的地点越多,但可能包含短暂停留。"
+            "value" : "同时决定何时记录一次到访，以及哪些到访算作有效停留。数值越低，记录的地点越多，但可能包含短暂停留。"
           }
         }
       }
@@ -462,7 +462,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "启用追踪以在地图上查看当前位置。"
+            "value" : "开启追踪以在地图上查看当前位置。"
           }
         }
       }
@@ -522,7 +522,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂无笔记条目"
+            "value" : "暂无笔记"
           }
         }
       }
@@ -574,7 +574,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂停时长…"
+            "value" : "暂停时长"
           }
         }
       }
@@ -594,7 +594,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在“设置 → Placelore → 位置”中允许访问之前,Placelore 无法追踪您的位置。"
+            "value" : "请先在“设置 → Placelore → 位置”中允许访问，否则 Placelore 无法追踪你的位置。"
           }
         }
       }
@@ -604,7 +604,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原始 GPS 样本用于 ST-DBSCAN 分析,保留期过后将自动删除。"
+            "value" : "原始 GPS 样本会被存储，用于 ST-DBSCAN 分析，并在保留期结束后自动删除。"
           }
         }
       }
@@ -624,7 +624,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留期"
+            "value" : "保留期限"
           }
         }
       }
@@ -634,7 +634,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存自定义类别"
+            "value" : "存储自定义类别"
           }
         }
       }
@@ -644,7 +644,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以今天为基准填充 4 天合成轨迹数据:理想路径、仅样本无访问、仅访问无样本,以及一个 10 分钟以上的手机关机间隔。所有样本均标为已接受以演示该功能。"
+            "value" : "以今天为基准填充 4 天合成轨迹数据：理想路径、仅样本无到访、仅到访无样本，以及一个 10 分钟以上的手机关机间隔。所有样本均标为已接受，以演示该功能。"
           }
         }
       }
@@ -664,7 +664,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“跟随系统”将匹配设备的浅色/深色设置。"
+            "value" : "“跟随系统”会与设备的浅色/深色外观保持一致。"
           }
         }
       }
@@ -674,7 +674,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点按 + 撰写关于此地点的笔记"
+            "value" : "轻点 + 为此地点撰写笔记"
           }
         }
       }
@@ -694,7 +694,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此笔记条目将被永久删除。"
+            "value" : "此笔记将被永久删除。"
           }
         }
       }
@@ -704,7 +704,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此照片将从该条目中永久移除。"
+            "value" : "此照片将从该笔记中永久移除。"
           }
         }
       }
@@ -714,7 +714,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此次访问将被永久删除。"
+            "value" : "此次到访将被永久删除。"
           }
         }
       }
@@ -744,7 +744,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "热门地点"
+            "value" : "最常去的地点"
           }
         }
       }
@@ -764,7 +764,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "第 %lld 次访问"
+            "value" : "第 %lld 次到访"
           }
         }
       }
@@ -774,7 +774,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定位追踪进行中"
+            "value" : "追踪中"
           }
         }
       }
@@ -784,7 +784,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定位追踪已暂停"
+            "value" : "追踪已暂停"
           }
         }
       }
@@ -874,7 +874,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "傍晚"
+            "value" : "晚上"
           }
         }
       }
@@ -924,7 +924,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "炽热"
+            "value" : "火热"
           }
         }
       }
@@ -934,7 +934,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "烈焰"
+            "value" : "炽热"
           }
         }
       }
@@ -944,7 +944,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启追踪后访问地点,即可在此搜索。"
+            "value" : "开启追踪并到访一些地点后，即可在此搜索。"
           }
         }
       }
@@ -954,7 +954,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启追踪后访问地点,即可查看常去之处。"
+            "value" : "开启追踪并到访一些地点后，即可在此查看常去之处。"
           }
         }
       }
@@ -974,7 +974,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每月访问"
+            "value" : "每月到访"
           }
         }
       }
@@ -989,22 +989,12 @@
         }
       }
     },
-    "Write about your experience..." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记录您的体验..."
-          }
-        }
-      }
-    },
     "You'll be notified when any place reaches these visit counts." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当任何地点的访问次数达到上述值时,我们会通知您。"
+            "value" : "当任一地点的到访次数达到这些数值时，我们会通知你。"
           }
         }
       }
@@ -1024,7 +1014,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您的设备不支持替换应用图标。"
+            "value" : "你的设备不支持更换 App 图标。"
           }
         }
       }
@@ -1034,7 +1024,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您的位置不会被精确追踪。开启追踪以获得准确的地点记录。"
+            "value" : "你的位置不会被精确追踪。开启追踪以获得准确的地点记录。"
           }
         }
       }
@@ -1044,7 +1034,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启追踪后,您访问的地点会逐步填入日志。"
+            "value" : "开启追踪后，你到访的地点会逐步记入手帐。"
           }
         }
       }
@@ -1054,7 +1044,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“设置”→ Placelore →“照片”中允许 Placelore 添加照片。"
+            "value" : "请在“设置 → Placelore → 照片”中允许 Placelore 添加照片。"
           }
         }
       }
@@ -1388,7 +1378,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "总到访"
+            "value" : "到访总数"
           }
         }
       }
@@ -1476,17 +1466,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld/%lld 个采样点"
-          }
-        }
-      }
-    },
-    "%lldam" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上午 %lld 点"
+            "value" : "%lld/%lld 个样本"
           }
         }
       }
@@ -1531,22 +1511,12 @@
         }
       }
     },
-    "%lldpm" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下午 %lld 点"
-          }
-        }
-      }
-    },
     "(%lldm)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "(%lld 米)"
+            "value" : "（%lld 米）"
           }
         }
       }
@@ -1617,16 +1587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已添加到 %@"
-          }
-        }
-      }
-    },
-    "Adding photos..." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在添加照片…"
           }
         }
       }
@@ -1776,7 +1736,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法将照片保存到磁盘。"
+            "value" : "无法将照片存储到设备。"
           }
         }
       }
@@ -1854,7 +1814,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除“%1$@”及其 %2$lld 次记录的访问？此操作无法撤销。"
+            "value" : "删除“%1$@”及其全部 %2$lld 条到访记录？此操作无法撤销。"
           }
         }
       }
@@ -1924,7 +1884,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除此次访问？"
+            "value" : "删除此次到访？"
           }
         }
       }
@@ -1944,7 +1904,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您是指？"
+            "value" : "是不是以下地点？"
           }
         }
       }
@@ -2004,7 +1964,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "输入访问必须持续多少分钟才会被记录（1–1440）。\n\n当前设置为 %lld 分钟。"
+            "value" : "输入一次到访至少需持续多少分钟才会被记录（1–1440）。\n\n当前设置为 %lld 分钟。"
           }
         }
       }
@@ -2214,7 +2174,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "多在工作日傍晚到访"
+            "value" : "多在工作日晚上到访"
           }
         }
       }
@@ -2254,7 +2214,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "多在周末傍晚到访"
+            "value" : "多在周末晚上到访"
           }
         }
       }
@@ -2424,7 +2384,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "地点和访问记录存储在设备本地。"
+            "value" : "地点和到访记录存储在设备本地。"
           }
         }
       }
@@ -2434,7 +2394,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "地点和访问记录存储在设备本地。预测反馈可能会分批上传，用于改进地点匹配。"
+            "value" : "地点和到访记录存储在设备本地。预测反馈可能会分批上传，用于改进地点匹配。"
           }
         }
       }
@@ -2444,7 +2404,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预测正确"
+            "value" : "预测正确率"
           }
         }
       }
@@ -2484,7 +2444,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "超过这些天数的原始 GPS 数据将被自动删除（1–365）。\n\n当前设置为 %lld 天。"
+            "value" : "超过此天数的原始 GPS 样本将被自动删除（1–365）。\n\n当前设置为 %lld 天。"
           }
         }
       }
@@ -2494,7 +2454,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最近去过"
+            "value" : "最近去过的地点"
           }
         }
       }
@@ -2594,7 +2554,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存"
+            "value" : "存储"
           }
         }
       }
@@ -2604,7 +2564,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存在我当前的位置"
+            "value" : "存储在我当前所在的位置"
           }
         }
       }
@@ -2614,7 +2574,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在保存照片…"
+            "value" : "正在存储照片…"
           }
         }
       }
@@ -2624,7 +2584,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "填充进行中的访问"
+            "value" : "填充进行中的到访"
           }
         }
       }
@@ -2654,7 +2614,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置保留期"
+            "value" : "设置保留期限"
           }
         }
       }
@@ -2694,7 +2654,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点按"
+            "value" : "轻点"
           }
         }
       }
@@ -2782,7 +2742,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这将永久删除全部 %1$lld 个地点、%2$lld 次访问以及所有原始位置样本。此操作无法撤销。"
+            "value" : "这将永久删除全部 %1$lld 个地点、%2$lld 次到访以及所有原始位置样本。此操作无法撤销。"
           }
         }
       }
@@ -2812,7 +2772,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定位追踪已关闭"
+            "value" : "追踪已关闭"
           }
         }
       }
@@ -2892,7 +2852,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "访问次数"
+            "value" : "到访次数"
           }
         }
       }
@@ -2942,7 +2902,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您的反馈会被记录，用于衡量地点预测的准确度。"
+            "value" : "你的反馈会被记录，用于衡量地点预测的准确度。"
           }
         }
       }
@@ -2952,7 +2912,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您对已记录地点的“正确 / 错误”判定会记录在这里。上传会自动分批进行；CSV 导出仅用于本地调试。"
+            "value" : "你对已记录地点的“正确 / 错误”判定会记录在这里。上传会自动分批进行；CSV 导出仅用于本地调试。"
           }
         }
       }
@@ -2993,6 +2953,455 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "省/州"
+          }
+        }
+      }
+    },
+    "Write about your experience…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写下你的体验…"
+          }
+        }
+      }
+    },
+    "Adding photos…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加照片…"
+          }
+        }
+      }
+    },
+    "insight.hour.beforeDawn" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldam"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "凌晨 %lld 点"
+          }
+        }
+      }
+    },
+    "insight.hour.morning" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldam"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上午 %lld 点"
+          }
+        }
+      }
+    },
+    "insight.hour.afternoon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldpm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下午 %lld 点"
+          }
+        }
+      }
+    },
+    "insight.hour.evening" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldpm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚上 %lld 点"
+          }
+        }
+      }
+    },
+    "Milestone Reached!" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "达成里程碑！"
+          }
+        }
+      }
+    },
+    "You've visited %@ %lld times." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已到访“%1$@”%2$lld 次。"
+          }
+        }
+      }
+    },
+    "~%@ km from home" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距家约 %@ 公里"
+          }
+        }
+      }
+    },
+    "+%lld more" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另外 %lld 个"
+          }
+        }
+      }
+    },
+    "Trip" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅行"
+          }
+        }
+      }
+    },
+    "Place" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地点"
+          }
+        }
+      }
+    },
+    "Uncategorized" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未分类"
+          }
+        }
+      }
+    },
+    "Calculating…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在计算…"
+          }
+        }
+      }
+    },
+    "Weekday" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星期"
+          }
+        }
+      }
+    },
+    "Restaurant" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "餐厅"
+          }
+        }
+      }
+    },
+    "Cafe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "咖啡馆"
+          }
+        }
+      }
+    },
+    "Bakery" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面包店"
+          }
+        }
+      }
+    },
+    "Brewery" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "啤酒坊"
+          }
+        }
+      }
+    },
+    "Grocery" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超市"
+          }
+        }
+      }
+    },
+    "Gym" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "健身房"
+          }
+        }
+      }
+    },
+    "Hospital" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "医院"
+          }
+        }
+      }
+    },
+    "Pharmacy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "药店"
+          }
+        }
+      }
+    },
+    "School" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学校"
+          }
+        }
+      }
+    },
+    "University" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大学"
+          }
+        }
+      }
+    },
+    "Library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图书馆"
+          }
+        }
+      }
+    },
+    "Store" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "商店"
+          }
+        }
+      }
+    },
+    "Gas Station" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加油站"
+          }
+        }
+      }
+    },
+    "Parking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停车场"
+          }
+        }
+      }
+    },
+    "Park" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公园"
+          }
+        }
+      }
+    },
+    "Beach" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海滩"
+          }
+        }
+      }
+    },
+    "Theater" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剧院"
+          }
+        }
+      }
+    },
+    "Museum" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "博物馆"
+          }
+        }
+      }
+    },
+    "Nightlife" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夜生活"
+          }
+        }
+      }
+    },
+    "Hotel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "酒店"
+          }
+        }
+      }
+    },
+    "Airport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "机场"
+          }
+        }
+      }
+    },
+    "Transit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公共交通"
+          }
+        }
+      }
+    },
+    "Bank" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "银行"
+          }
+        }
+      }
+    },
+    "Post Office" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邮局"
+          }
+        }
+      }
+    },
+    "Laundry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "洗衣店"
           }
         }
       }

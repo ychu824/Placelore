@@ -33,6 +33,20 @@ final class PlaceCategorizer {
         (.laundry, "Laundry", "washer.fill"),
     ]
 
+    private static let builtInLabels = Set(categoryMap.map(\.label))
+
+    /// A place stores its built-in category in English, so the label is
+    /// translated when it is shown. No literal in the code spells these
+    /// keys, which is why the catalogue lists them as manually managed. A
+    /// category the person typed is theirs and is shown as typed.
+    static func localizedLabel(for category: String?, bundle: Bundle = .main) -> String {
+        guard let category, !category.isEmpty else {
+            return String(localized: "Uncategorized", bundle: bundle)
+        }
+        guard builtInLabels.contains(category) else { return category }
+        return bundle.localizedString(forKey: category, value: category, table: nil)
+    }
+
     /// Looks up the nearest POI category for a coordinate.
     /// Returns a human-readable category string, or nil if no POI is found nearby.
     ///

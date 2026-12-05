@@ -33,7 +33,7 @@ final class PluralStringsTests: XCTestCase {
         func text(_ value: String.LocalizationValue) -> String {
             String(localized: value, bundle: zh, locale: locale)
         }
-        XCTAssertEqual(text("\(1) visits"), "1 次访问")
+        XCTAssertEqual(text("\(1) visits"), "1 次到访")
         XCTAssertEqual(text("\(3) photos"), "3 张照片")
         XCTAssertEqual(text("\(2) notes"), "2 条笔记")
         XCTAssertEqual(text("\(5) days"), "5 天")

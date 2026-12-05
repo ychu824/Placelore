@@ -10,11 +10,19 @@ struct TripHeroCard: View {
     }
 
     private var distanceString: String {
-        let km = trip.meanDistanceFromHomeMeters / 1000
-        if km >= 100 {
-            return String(format: "~%.0f km from home", km)
-        }
-        return String(format: "~%.1f km from home", km)
+        Self.distanceText(meters: trip.meanDistanceFromHomeMeters)
+    }
+
+    static func distanceText(meters: Double, bundle: Bundle = .main, locale: Locale = .current) -> String {
+        let km = meters / 1000
+        let precision = FloatingPointFormatStyle<Double>.number
+            .precision(.fractionLength(km >= 100 ? 0 : 1))
+            .locale(locale)
+        return String(localized: "~\(km.formatted(precision)) km from home", bundle: bundle)
+    }
+
+    static func morePlacesText(_ count: Int, bundle: Bundle = .main) -> String {
+        String(localized: "+\(count) more", bundle: bundle)
     }
 
     private var placePills: [String] {
@@ -28,7 +36,7 @@ struct TripHeroCard: View {
         }
         let extras = trip.uniquePlaceCount - pills.count
         if extras > 0 {
-            pills.append("+\(extras) more")
+            pills.append(Self.morePlacesText(extras))
         }
         return pills
     }

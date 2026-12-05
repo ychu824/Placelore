@@ -42,6 +42,7 @@ struct PlacesList: View {
                     || (place.name.lowercased().contains(query))
                     || (place.nickname?.lowercased().contains(query) ?? false)
                     || (place.category?.lowercased().contains(query) ?? false)
+                    || (place.category.map { PlaceCategorizer.localizedLabel(for: $0).lowercased().contains(query) } ?? false)
                     || (place.city?.lowercased().contains(query) ?? false)
                     || (place.state?.lowercased().contains(query) ?? false)
             }
@@ -98,7 +99,8 @@ struct PlacesList: View {
                 FilterChip(
                     title: "Category",
                     selection: $filters.category,
-                    options: availableCategories
+                    options: availableCategories,
+                    display: { PlaceCategorizer.localizedLabel(for: $0) }
                 )
 
                 FilterChip(
@@ -132,6 +134,7 @@ private struct FilterChip: View {
     let title: LocalizedStringResource
     @Binding var selection: String?
     let options: [String]
+    var display: (String) -> String = { $0 }
 
     var body: some View {
         Menu {
@@ -143,7 +146,7 @@ private struct FilterChip: View {
                     selection = option
                 } label: {
                     HStack {
-                        Text(option)
+                        Text(display(option))
                         if selection == option {
                             Image(systemName: "checkmark")
                         }
@@ -154,7 +157,7 @@ private struct FilterChip: View {
             HStack(spacing: 4) {
                 Group {
                     if let selection {
-                        Text(selection)
+                        Text(display(selection))
                     } else {
                         Text(title)
                     }
@@ -201,7 +204,7 @@ private struct SearchPlaceRow: View {
 
                 HStack(spacing: 6) {
                     if let category = place.category, !category.isEmpty {
-                        Text(category)
+                        Text(PlaceCategorizer.localizedLabel(for: category))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

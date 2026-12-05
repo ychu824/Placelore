@@ -15,7 +15,7 @@ final class ShellStringsTests: XCTestCase {
         ("tab.insights", "Insights", "回顾"),
         ("Settings", "Settings", "设置"),
         ("Places visited", "Places visited", "去过的地点"),
-        ("Total Visits", "Total Visits", "总到访"),
+        ("Total Visits", "Total Visits", "到访总数"),
         ("Total Time", "Total Time", "总时长"),
         ("Most Active", "Most Active", "最活跃时段"),
         ("Visits by Time of Day", "Visits by Time of Day", "各时段到访"),

@@ -36,7 +36,7 @@ final class LocalizedTextTests: XCTestCase {
         )
         XCTAssertEqual(
             TrajectoryHeaderCard.summary(places: 4, drawn: 30, raw: 52, bundle: try bundle("zh-Hans")),
-            "4 个地点 · 30/52 个采样点"
+            "4 个地点 · 30/52 个样本"
         )
     }
 
@@ -52,7 +52,7 @@ final class LocalizedTextTests: XCTestCase {
         )
         XCTAssertEqual(
             try text("Delete \"\(name)\" and all \(3) recorded visits? This cannot be undone.", "zh-Hans"),
-            "删除“Home”及其 3 次记录的访问？此操作无法撤销。"
+            "删除“Home”及其全部 3 条到访记录？此操作无法撤销。"
         )
     }
 
@@ -67,7 +67,7 @@ final class LocalizedTextTests: XCTestCase {
         )
         XCTAssertEqual(
             try text("This will permanently delete all \(4) places, \(10) visits, and every raw location sample. This cannot be undone.", "zh-Hans"),
-            "这将永久删除全部 4 个地点、10 次访问以及所有原始位置样本。此操作无法撤销。"
+            "这将永久删除全部 4 个地点、10 次到访以及所有原始位置样本。此操作无法撤销。"
         )
     }
 
@@ -82,9 +82,61 @@ final class LocalizedTextTests: XCTestCase {
         )
     }
 
+    func testMilestoneNotificationIsTranslated() throws {
+        let en = NotificationManager.milestoneText(placeName: "Home", count: 10, bundle: try bundle("en"))
+        XCTAssertEqual(en.title, "Milestone Reached!")
+        XCTAssertEqual(en.body, "You've visited Home 10 times.")
+        let zh = NotificationManager.milestoneText(placeName: "Home", count: 10, bundle: try bundle("zh-Hans"))
+        XCTAssertEqual(zh.title, "达成里程碑！")
+        XCTAssertEqual(zh.body, "你已到访“Home”10 次。")
+    }
+
+    func testTripCardDistanceAndOverflowAreTranslated() throws {
+        let en = try bundle("en")
+        let zh = try bundle("zh-Hans")
+        let us = Locale(identifier: "en_US")
+        XCTAssertEqual(TripHeroCard.distanceText(meters: 12_340, bundle: en, locale: us), "~12.3 km from home")
+        XCTAssertEqual(TripHeroCard.distanceText(meters: 250_400, bundle: en, locale: us), "~250 km from home")
+        XCTAssertEqual(TripHeroCard.distanceText(meters: 12_340, bundle: zh, locale: Locale(identifier: "zh_CN")), "距家约 12.3 公里")
+        XCTAssertEqual(TripHeroCard.morePlacesText(2, bundle: en), "+2 more")
+        XCTAssertEqual(TripHeroCard.morePlacesText(2, bundle: zh), "另外 2 个")
+    }
+
+    func testEveryBuiltInCategoryHasAChineseName() throws {
+        let en = try bundle("en")
+        let zh = try bundle("zh-Hans")
+        for entry in PlaceCategorizer.categoryMap {
+            XCTAssertEqual(PlaceCategorizer.localizedLabel(for: entry.label, bundle: en), entry.label)
+            XCTAssertNotEqual(PlaceCategorizer.localizedLabel(for: entry.label, bundle: zh), entry.label, entry.label)
+        }
+        XCTAssertEqual(PlaceCategorizer.localizedLabel(for: "Restaurant", bundle: zh), "餐厅")
+        XCTAssertEqual(PlaceCategorizer.localizedLabel(for: "Gas Station", bundle: zh), "加油站")
+    }
+
+    func testACategoryThePersonTypedIsShownAsTyped() throws {
+        let zh = try bundle("zh-Hans")
+        XCTAssertEqual(PlaceCategorizer.localizedLabel(for: "Climbing wall", bundle: zh), "Climbing wall")
+        // "Save" is a catalogue key, but not a category the app assigns.
+        XCTAssertEqual(PlaceCategorizer.localizedLabel(for: "Save", bundle: zh), "Save")
+    }
+
+    func testAPlaceWithoutACategoryReadsUncategorized() throws {
+        XCTAssertEqual(PlaceCategorizer.localizedLabel(for: nil, bundle: try bundle("en")), "Uncategorized")
+        XCTAssertEqual(PlaceCategorizer.localizedLabel(for: nil, bundle: try bundle("zh-Hans")), "未分类")
+        XCTAssertEqual(PlaceCategorizer.localizedLabel(for: "", bundle: try bundle("zh-Hans")), "未分类")
+    }
+
+    func testPeakHourReadsNaturallyInBothLanguages() throws {
+        let en = try bundle("en")
+        let zh = try bundle("zh-Hans")
+        XCTAssertEqual([0, 3, 9, 12, 15, 20].map { PlaceInsight.hourLabel($0, bundle: en) }, ["midnight", "3am", "9am", "noon", "3pm", "8pm"])
+        XCTAssertEqual([0, 3, 9, 12, 15, 20].map { PlaceInsight.hourLabel($0, bundle: zh) }, ["午夜", "凌晨 3 点", "上午 9 点", "中午", "下午 3 点", "晚上 8 点"])
+    }
+
     func testShellAndCaptureTextIsTranslated() throws {
         let expected: [(String, String)] = [
-            ("Tracking Disabled", "定位追踪已关闭"),
+            ("Tracking Disabled", "追踪已关闭"),
+            ("Tracking Active", "追踪中"),
             ("Tracking is off", "追踪已关闭"),
             ("Turn On Tracking", "开启追踪"),
             ("Log Anyway", "仍然记录"),
@@ -92,8 +144,13 @@ final class LocalizedTextTests: XCTestCase {
             ("This week", "本周"),
             ("Name, category, city, or state", "名称、类别、城市或省/州"),
             ("Delete All Data?", "删除所有数据？"),
-            ("Saving photo…", "正在保存照片…"),
-            ("Mostly weekend evenings here", "多在周末傍晚到访"),
+            ("Saving photo…", "正在存储照片…"),
+            ("Mostly weekend evenings here", "多在周末晚上到访"),
+            ("Trip", "旅行"),
+            ("Place", "地点"),
+            ("Calculating…", "正在计算…"),
+            ("Weekday", "星期"),
+            ("Top Places", "最常去的地点"),
             ("City", "城市"),
             ("State", "省/州"),
         ]

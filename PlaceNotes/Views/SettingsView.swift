@@ -29,7 +29,7 @@ struct SettingsView: View {
     @State private var showMinStayInput = false
     @State private var minStayInputText = ""
     @State private var showClearDataConfirmation = false
-    @State private var storageSizeText = "Calculating…"
+    @State private var storageSizeText = String(localized: "Calculating…")
     @State private var rawSampleCount: Int = 0
     /// Counted via `fetchCount` instead of an `@Query` — Settings only needs
     /// the number, not every Visit row materialized in memory.
