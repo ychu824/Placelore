@@ -70,6 +70,7 @@ struct PlaceNotesApp: App {
         let locationManager = LocationManager(settings: settings)
         locationManager.configure(modelContext: container.mainContext)
         EntryFiling.repairOnce(in: container.mainContext)
+        OrphanedEntries.sweepOnce(in: container)
         self.locationManager = locationManager
 
         // TrackingManager.init -> checkPauseExpiry auto-resumes monitoring when

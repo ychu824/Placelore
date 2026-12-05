@@ -237,6 +237,12 @@ enum PhotoStorage {
         }.value
     }
 
+    /// The names of the photos on disk. Throws when the folder cannot be
+    /// read, which is not the same as an empty one.
+    static func storedFilenames() throws -> Set<String> {
+        Set(try FileManager.default.contentsOfDirectory(atPath: photosDirectory.path))
+    }
+
     static func deleteImage(filename: String) {
         let url = photosDirectory.appendingPathComponent(filename)
         try? FileManager.default.removeItem(at: url)
