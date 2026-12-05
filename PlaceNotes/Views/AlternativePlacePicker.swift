@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import CoreLocation
 
 struct AlternativePlacePicker: View {
     @Environment(\.modelContext) private var modelContext
@@ -135,69 +134,7 @@ struct AlternativePlacePicker: View {
             in: modelContext
         )
 
-        let threshold = 0.0001
-        let candidateName = candidate.name
-        let minLat = candidate.latitude - threshold
-        let maxLat = candidate.latitude + threshold
-        let minLon = candidate.longitude - threshold
-        let maxLon = candidate.longitude + threshold
-        let descriptor = FetchDescriptor<Place>(
-            predicate: #Predicate<Place> {
-                $0.name == candidateName &&
-                $0.latitude >= minLat && $0.latitude <= maxLat &&
-                $0.longitude >= minLon && $0.longitude <= maxLon
-            }
-        )
-
-        let previousPlace = visit.place
-
-        if let oldPlace = previousPlace,
-           let index = oldPlace.visits.firstIndex(where: { $0.id == visit.id }) {
-            oldPlace.visits.remove(at: index)
-        }
-
-        let newPlace: Place
-        if let existing = (try? modelContext.fetch(descriptor))?.first {
-            newPlace = existing
-        } else {
-            newPlace = Place(
-                name: candidate.name,
-                latitude: candidate.latitude,
-                longitude: candidate.longitude,
-                category: candidate.category,
-                city: candidate.city,
-                state: candidate.state
-            )
-            modelContext.insert(newPlace)
-        }
-
-        visit.movePlace(to: newPlace, from: previousPlace)
-        visit.placeConfirmed = true
-
-        var remaining = visit.alternativePlaces.filter { $0.id != candidate.id }
-        if let prev = previousPlace, prev.id != newPlace.id {
-            let alreadyListed = remaining.contains { cand in
-                cand.name == prev.name &&
-                abs(cand.latitude - prev.latitude) < threshold &&
-                abs(cand.longitude - prev.longitude) < threshold
-            }
-            if !alreadyListed {
-                let newCenter = CLLocation(latitude: newPlace.latitude, longitude: newPlace.longitude)
-                let prevCenter = CLLocation(latitude: prev.latitude, longitude: prev.longitude)
-                remaining.append(PlaceCandidate(
-                    name: prev.name,
-                    latitude: prev.latitude,
-                    longitude: prev.longitude,
-                    category: prev.category,
-                    city: prev.city,
-                    state: prev.state,
-                    distanceMeters: prevCenter.distance(from: newCenter)
-                ))
-            }
-        }
-        visit.alternativePlaces = remaining
-
-        try? modelContext.save()
+        StayCorrection.move(visit, to: candidate, in: modelContext)
         onPlaceChanged?()
         dismiss()
     }

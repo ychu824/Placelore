@@ -69,6 +69,7 @@ struct PlaceNotesApp: App {
         // resume tracking.
         let locationManager = LocationManager(settings: settings)
         locationManager.configure(modelContext: container.mainContext)
+        EntryFiling.repairOnce(in: container.mainContext)
         self.locationManager = locationManager
 
         // TrackingManager.init -> checkPauseExpiry auto-resumes monitoring when

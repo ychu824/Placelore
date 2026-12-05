@@ -150,9 +150,10 @@ struct LogbookTimeline: View {
             PlaceDetailView(place: place)
         }
         .sheet(item: $visitForFeedback) { visit in
+            // The rows read the stay's place as it is. Building the list
+            // again for it sent the reader back to the top.
             AlternativePlacePicker(visit: visit) {
                 refresh()
-                refreshID = UUID()
             }
         }
         // Presented from here and not from the card: the card goes when the

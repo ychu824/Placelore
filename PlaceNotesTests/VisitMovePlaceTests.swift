@@ -52,11 +52,10 @@ final class VisitMovePlaceTests: XCTestCase {
         entry.visit = visit
         try context.save()
 
-        let previous = visit.place
         if let index = original.visits.firstIndex(where: { $0.id == visit.id }) {
             original.visits.remove(at: index)
         }
-        visit.movePlace(to: corrected, from: previous)
+        visit.movePlace(to: corrected)
         try context.save()
 
         XCTAssertEqual(visit.place?.id, corrected.id)
@@ -65,7 +64,10 @@ final class VisitMovePlaceTests: XCTestCase {
         XCTAssertEqual(corrected.journalEntries.map(\.id), [entry.id])
     }
 
-    func testMovePlaceLeavesEntriesFiledElsewhereAlone() {
+    /// An entry tied to a stay is the stay's. A correction made before
+    /// entries moved with it left them at the first place; the next one
+    /// brings them along.
+    func testAnEntryFiledElsewhereFollowsItsStay() {
         let original = Place(name: "Cafe A", latitude: 10, longitude: 20)
         let corrected = Place(name: "Cafe B", latitude: 30, longitude: 40)
         let other = Place(name: "Library", latitude: 50, longitude: 60)
@@ -79,6 +81,7 @@ final class VisitMovePlaceTests: XCTestCase {
 
         visit.movePlace(to: corrected)
 
-        XCTAssertEqual(entry.place?.id, other.id)
+        XCTAssertEqual(entry.place?.id, corrected.id)
+        XCTAssertTrue(other.journalEntries.isEmpty)
     }
 }
