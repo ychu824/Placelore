@@ -72,17 +72,32 @@ private struct OnThisDayEyebrow: View {
     let yearsAgo: Int
 
     var body: some View {
-        // Two texts: read as one, the dot between them is spoken.
-        HStack(spacing: 4) {
-            Text("On this day")
-            Text(verbatim: "·")
-                .accessibilityHidden(true)
-            Text(OnThisDay.yearsAgoText(yearsAgo))
+        // Two texts: read as one, the dot between them is spoken. On two
+        // lines when one does not hold both.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                title
+                Text(verbatim: "·")
+                    .accessibilityHidden(true)
+                years
+            }
+            .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                title
+                years
+            }
+            .lineLimit(2)
         }
         .font(.caption.weight(.semibold))
         .textCase(.uppercase)
         .foregroundStyle(.theme(.accent))
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
+    }
+
+    private var title: some View {
+        Text("On this day")
+    }
+
+    private var years: some View {
+        Text(OnThisDay.yearsAgoText(yearsAgo))
     }
 }
