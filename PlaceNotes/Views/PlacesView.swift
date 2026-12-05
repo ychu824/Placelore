@@ -29,9 +29,7 @@ struct PlacesView: View {
             prompt: "Name, category, city, or state"
         )
         .onChange(of: isSearching) { _, active in
-            if active {
-                shell.searchBecameActive()
-            }
+            shell.setSearching(active)
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

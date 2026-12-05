@@ -15,16 +15,28 @@ enum PlacesMode: String, CaseIterable {
 struct PlacesShellState: Equatable {
     private(set) var mode: PlacesMode = .list
     private(set) var mapWasShown = false
+    private(set) var isSearching = false
+    var searchText = ""
+    var sort = PlaceSort.hottest
+    var filters = PlaceFilters()
 
     mutating func select(_ mode: PlacesMode) {
         self.mode = mode
         if mode == .map {
             mapWasShown = true
+            // The map ignores search text; left in the field it would claim
+            // the pins were narrowed by it.
+            isSearching = false
+            searchText = ""
         }
     }
 
-    mutating func searchBecameActive() {
-        mode = .list
+    /// Results are a list, so a search begun over the map moves to it.
+    mutating func setSearching(_ active: Bool) {
+        isSearching = active
+        if active {
+            mode = .list
+        }
     }
 }
 
