@@ -17,6 +17,7 @@ struct FrequentPlacesMapView: View {
     @State private var listedCluster: ClusterItem?
     @State private var pendingPlace: Place?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isOnScreen) private var isOnScreen
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -30,13 +31,13 @@ struct FrequentPlacesMapView: View {
                             Button {
                                 handleClusterTap(cluster)
                             } label: {
-                                ClusterAnnotationView(cluster: cluster)
+                                ClusterAnnotationView(cluster: cluster, pulsesWhenHot: isOnScreen)
                             }
                             .buttonStyle(.plain)
                         }
                     } else if let single = item as? SingleItem {
                         Annotation(single.ranking.place.displayName, coordinate: single.coordinate) {
-                            PlaceAnnotationView(ranking: single.ranking)
+                            PlaceAnnotationView(ranking: single.ranking, pulsesWhenHot: isOnScreen)
                         }
                         .tag(single.ranking.place)
                     }
@@ -295,11 +296,12 @@ extension PlaceRanking {
 /// same at every zoom level.
 private struct HeatCapsuleStyle: ViewModifier {
     let intensity: FlameIntensity
+    let isOnScreen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 
     private var pulses: Bool {
-        HeatMotion.pulses(intensity, reduceMotion: reduceMotion)
+        HeatMotion.pulses(intensity, reduceMotion: reduceMotion, isOnScreen: isOnScreen)
     }
 
     private var glowOpacity: Double {
@@ -347,6 +349,7 @@ private struct HeatCapsuleStyle: ViewModifier {
 
 struct PlaceAnnotationView: View {
     let ranking: PlaceRanking
+    let pulsesWhenHot: Bool
 
     var body: some View {
         HStack(spacing: 6) {
@@ -366,12 +369,13 @@ struct PlaceAnnotationView: View {
         .padding(.vertical, 8)
         .padding(.leading, 10)
         .padding(.trailing, ranking.totalVisits > 0 ? 14 : 10)
-        .modifier(HeatCapsuleStyle(intensity: ranking.mapFlameIntensity))
+        .modifier(HeatCapsuleStyle(intensity: ranking.mapFlameIntensity, isOnScreen: pulsesWhenHot))
     }
 }
 
 struct ClusterAnnotationView: View {
     let cluster: ClusterItem
+    let pulsesWhenHot: Bool
 
     private var topEmojis: String {
         cluster.leadingRankings.map { $0.place.emoji }.joined()
@@ -402,7 +406,7 @@ struct ClusterAnnotationView: View {
         .padding(.vertical, 8)
         .padding(.leading, 10)
         .padding(.trailing, cluster.totalVisits > 0 ? 14 : 10)
-        .modifier(HeatCapsuleStyle(intensity: cluster.flameIntensity))
+        .modifier(HeatCapsuleStyle(intensity: cluster.flameIntensity, isOnScreen: pulsesWhenHot))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }

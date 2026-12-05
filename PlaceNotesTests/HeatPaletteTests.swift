@@ -11,9 +11,13 @@ final class HeatPaletteTests: XCTestCase {
     }
 
     func testPulseOnlyForBlazingWithoutReduceMotion() {
-        XCTAssertTrue(HeatMotion.pulses(.blazing, reduceMotion: false))
-        XCTAssertFalse(HeatMotion.pulses(.blazing, reduceMotion: true))
-        XCTAssertFalse(HeatMotion.pulses(.hot, reduceMotion: false))
-        XCTAssertFalse(HeatMotion.pulses(.none, reduceMotion: false))
+        XCTAssertTrue(HeatMotion.pulses(.blazing, reduceMotion: false, isOnScreen: true))
+        XCTAssertFalse(HeatMotion.pulses(.blazing, reduceMotion: true, isOnScreen: true))
+        XCTAssertFalse(HeatMotion.pulses(.hot, reduceMotion: false, isOnScreen: true))
+        XCTAssertFalse(HeatMotion.pulses(.none, reduceMotion: false, isOnScreen: true))
+    }
+
+    func testAPillBehindAnotherTabDoesNotPulse() {
+        XCTAssertFalse(HeatMotion.pulses(.blazing, reduceMotion: false, isOnScreen: false))
     }
 }

@@ -18,7 +18,7 @@ extension FlameIntensity {
 }
 
 enum HeatMotion {
-    static func pulses(_ intensity: FlameIntensity, reduceMotion: Bool) -> Bool {
-        intensity == .blazing && !reduceMotion
+    static func pulses(_ intensity: FlameIntensity, reduceMotion: Bool, isOnScreen: Bool) -> Bool {
+        intensity == .blazing && !reduceMotion && isOnScreen
     }
 }

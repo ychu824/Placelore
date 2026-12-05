@@ -4,6 +4,7 @@ import MapKit
 
 struct DayTrajectoryView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.isOnScreen) private var isOnScreen
     let day: Date
 
     @State private var rawSamples: [RawLocationSample] = []
@@ -54,7 +55,7 @@ struct DayTrajectoryView: View {
                         ranking.place.displayName,
                         coordinate: ranking.place.coordinate
                     ) {
-                        PlaceAnnotationView(ranking: ranking)
+                        PlaceAnnotationView(ranking: ranking, pulsesWhenHot: isOnScreen)
                     }
                     .tag(ranking.place)
                 }
