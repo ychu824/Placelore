@@ -9,13 +9,24 @@ final class KeptAliveTests: XCTestCase {
         @Published var outerShown = true
         @Published var innerShown = true
         var returns = 0
+        var renderedOnScreen: Bool?
+    }
+
+    private struct Reporter: View {
+        @Environment(\.isOnScreen) private var isOnScreen
+        let probe: Probe
+
+        var body: some View {
+            let _ = probe.renderedOnScreen = isOnScreen
+            Color.clear
+        }
     }
 
     private struct Harness: View {
         @ObservedObject var probe: Probe
 
         var body: some View {
-            Color.clear
+            Reporter(probe: probe)
                 .onReturnToScreen { probe.returns += 1 }
                 .keptAlive(shown: probe.innerShown)
                 .keptAlive(shown: probe.outerShown)
@@ -36,7 +47,15 @@ final class KeptAliveTests: XCTestCase {
         window.rootViewController = UIHostingController(rootView: Harness(probe: probe))
         window.makeKeyAndVisible()
         self.window = window
-        await settle()
+        await waitUntilRendered(onScreen: true, in: probe)
+    }
+
+    /// Waits for SwiftUI to have drawn the state, so a flip back cannot
+    /// coalesce with it on a slow machine.
+    private func waitUntilRendered(onScreen expected: Bool, in probe: Probe) async {
+        for _ in 0..<100 where probe.renderedOnScreen != expected {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     private func settle() async {
@@ -44,7 +63,7 @@ final class KeptAliveTests: XCTestCase {
     }
 
     private func waitForReturns(_ expected: Int, in probe: Probe) async {
-        for _ in 0..<40 where probe.returns < expected {
+        for _ in 0..<100 where probe.returns < expected {
             try? await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -55,7 +74,8 @@ final class KeptAliveTests: XCTestCase {
         XCTAssertEqual(probe.returns, 0, "first appearance is not a return")
 
         probe.innerShown = false
-        await settle()
+        await waitUntilRendered(onScreen: false, in: probe)
+        XCTAssertEqual(probe.renderedOnScreen, false)
         XCTAssertEqual(probe.returns, 0, "leaving is not a return")
 
         probe.innerShown = true
@@ -69,7 +89,8 @@ final class KeptAliveTests: XCTestCase {
         await show(probe)
 
         probe.outerShown = false
-        await settle()
+        await waitUntilRendered(onScreen: false, in: probe)
+        XCTAssertEqual(probe.renderedOnScreen, false)
         probe.innerShown = false
         await settle()
         probe.innerShown = true

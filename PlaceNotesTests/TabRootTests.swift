@@ -41,10 +41,13 @@ final class TabRootTests: XCTestCase {
         var stack: UINavigationController?
         await wait {
             stack = Self.navigationController(in: host)
-            return stack != nil
+            return stack?.viewIfLoaded?.window != nil
         }
-        try? await Task.sleep(for: .milliseconds(200))
         return stack
+    }
+
+    private static func isSettled(_ stack: UINavigationController, count: Int) -> Bool {
+        stack.viewControllers.count == count && stack.transitionCoordinator == nil
     }
 
     private static func navigationController(in controller: UIViewController) -> UINavigationController? {
@@ -60,7 +63,7 @@ final class TabRootTests: XCTestCase {
     }
 
     private func wait(until condition: () -> Bool) async {
-        for _ in 0..<80 where !condition() {
+        for _ in 0..<200 where !condition() {
             try? await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -76,13 +79,29 @@ final class TabRootTests: XCTestCase {
         let shown = await show(probe)
         let stack = try XCTUnwrap(shown)
 
+        let root = stack.viewControllers.first
+
         probe.isPushed = true
-        await wait { stack.viewControllers.count == 2 }
-        XCTAssertEqual(stack.viewControllers.count, 2)
+        await wait { Self.isSettled(stack, count: 2) }
+        XCTAssertTrue(Self.isSettled(stack, count: 2), "the push never finished")
 
         probe.popRequest += 1
-        await wait { stack.viewControllers.count == 1 && !probe.isPushed }
-        XCTAssertEqual(stack.viewControllers.count, 1)
+        await wait { Self.isSettled(stack, count: 1) && !probe.isPushed }
+        XCTAssertTrue(Self.isSettled(stack, count: 1), "the pop never finished")
+        XCTAssertTrue(stack.topViewController === root)
         XCTAssertFalse(probe.isPushed, "the binding that pushed the screen follows the pop")
+    }
+
+    func testAPopRequestAtTheRootChangesNothing() async throws {
+        let probe = Probe()
+        let shown = await show(probe)
+        let stack = try XCTUnwrap(shown)
+        let root = stack.viewControllers.first
+
+        probe.popRequest += 1
+        try? await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertTrue(Self.isSettled(stack, count: 1))
+        XCTAssertTrue(stack.topViewController === root)
     }
 }
