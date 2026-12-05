@@ -12,6 +12,29 @@ enum PlacesMode: String, CaseIterable {
     }
 }
 
+enum MapTimeRange: String, CaseIterable {
+    case month
+    case year
+    case allTime
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .month: return "30 days"
+        case .year: return "1 year"
+        case .allTime: return "All time"
+        }
+    }
+
+    /// Where the range begins, nil for the one that has no beginning.
+    func start(before now: Date, calendar: Calendar = .current) -> Date? {
+        switch self {
+        case .month: return calendar.date(byAdding: .day, value: -MapPlaces.recentDays, to: now)
+        case .year: return calendar.date(byAdding: .year, value: -1, to: now)
+        case .allTime: return nil
+        }
+    }
+}
+
 struct PlacesShellState: Equatable {
     private(set) var mode: PlacesMode = .list
     private(set) var mapWasShown = false
@@ -19,6 +42,8 @@ struct PlacesShellState: Equatable {
     var searchText = ""
     var sort = PlaceSort.hottest
     var filters = PlaceFilters()
+    /// The map's alone, as the sort is the list's.
+    var mapRange = MapTimeRange.month
 
     mutating func select(_ mode: PlacesMode) {
         self.mode = mode

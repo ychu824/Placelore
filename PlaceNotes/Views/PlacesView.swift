@@ -14,7 +14,7 @@ struct PlacesView: View {
     var body: some View {
         ZStack {
             if shell.mapWasShown {
-                FrequentPlacesMapView(filters: shell.filters)
+                FrequentPlacesMapView(filters: shell.filters, range: shell.mapRange)
                     .keptAlive(shown: shell.mode == .map)
                     .zIndex(shell.mode == .map ? 1 : 0)
             }
@@ -43,7 +43,12 @@ struct PlacesView: View {
         )
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                PlacesFilterMenu(sort: $shell.sort, filters: $shell.filters, showsSort: shell.mode == .list)
+                PlacesFilterMenu(
+                    sort: $shell.sort,
+                    filters: $shell.filters,
+                    range: $shell.mapRange,
+                    mode: shell.mode
+                )
                 Picker("View", selection: mode) {
                     ForEach(PlacesMode.allCases, id: \.self) { mode in
                         Text(mode.title).tag(mode)

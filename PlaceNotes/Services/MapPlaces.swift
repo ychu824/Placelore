@@ -4,6 +4,10 @@ import Foundation
 /// every place visited in that time or holding a journal entry. Stays under
 /// the minimum length and photo captures are real places with a day route,
 /// and without the second part they could not be opened from the map.
+///
+/// A longer range adds to these, and takes none away: every place with a
+/// stay of that time that the logbook lists, which is what puts a place in
+/// the list.
 enum MapPlaces {
     static let frequentLimit = 50
     static let recentDays = 30
@@ -12,16 +16,26 @@ enum MapPlaces {
         places: [Place],
         monthly: [PlaceRanking],
         filters: PlaceFilters = PlaceFilters(),
+        range: MapTimeRange,
+        minStayMinutes: Int,
         now: Date = Date()
     ) -> [PlaceRanking] {
-        var rankings = Array(monthly.prefix(frequentLimit))
+        // The map can be built between a delete and the query's update.
+        var rankings = Array(monthly.lazy.filter { $0.place.isLive }.prefix(frequentLimit))
         let included = Set(rankings.map { $0.place.id })
-        let cutoff = Calendar.current.date(byAdding: .day, value: -recentDays, to: now) ?? .distantPast
+        let recent = MapTimeRange.month.start(before: now) ?? .distantPast
+        let start = range.start(before: now) ?? .distantPast
         let others = places
             .filter { place in
-                guard !included.contains(place.id) else { return false }
-                return !place.journalEntries.isEmpty
-                    || place.visits.contains { $0.arrivalDate >= cutoff }
+                guard place.isLive, !included.contains(place.id) else { return false }
+                if !place.journalEntries.isEmpty || place.visits.contains(where: { $0.arrivalDate >= recent }) {
+                    return true
+                }
+                guard range != .month else { return false }
+                return place.visits.contains { visit in
+                    visit.arrivalDate >= start
+                        && PlaceCatalog.isLogbookVisible(visit, minStayMinutes: minStayMinutes, now: now)
+                }
             }
             .map { PlaceRanking(place: $0, qualifiedStays: 0, totalMinutes: 0) }
         rankings.append(contentsOf: others)
@@ -29,5 +43,20 @@ enum MapPlaces {
         // identity are undefined behaviour in the map.
         return MapClustering.unique(rankings) { $0.place.id }
             .filter { filters.matches($0.place) }
+    }
+
+    /// The map opens on the places around the first of these. A frequent
+    /// place leads as it is ranked. The rest follow in the store's order,
+    /// which says nothing about where to look: with none of the frequent
+    /// ones, the place visited last leads.
+    static func openingOrder(_ rankings: [PlaceRanking]) -> [PlaceRanking] {
+        guard let first = rankings.first, first.qualifiedStays == 0 else { return rankings }
+        let lastArrivals = rankings.map { $0.place.visits.map(\.arrivalDate).max() ?? .distantPast }
+        guard let latest = rankings.indices.max(by: { lastArrivals[$0] < lastArrivals[$1] }), latest != 0 else {
+            return rankings
+        }
+        var ordered = rankings
+        ordered.insert(ordered.remove(at: latest), at: 0)
+        return ordered
     }
 }

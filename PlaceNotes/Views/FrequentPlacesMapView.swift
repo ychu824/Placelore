@@ -5,6 +5,7 @@ import UIKit
 
 struct FrequentPlacesMapView: View {
     @Query private var places: [Place]
+    @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel = PlacesViewModel()
     @EnvironmentObject private var locationManager: LocationManager
     @EnvironmentObject private var trackingViewModel: TrackingViewModel
@@ -24,6 +25,7 @@ struct FrequentPlacesMapView: View {
     @Environment(\.isOnScreen) private var isOnScreen
 
     var filters = PlaceFilters()
+    var range = MapTimeRange.month
 
     var body: some View {
         ZStack {
@@ -84,6 +86,11 @@ struct FrequentPlacesMapView: View {
                     }
                 }
                 visibleRegion = newRegion
+                // The places are not read again for a move of the camera,
+                // unless the store shows that the last read missed something.
+                if viewModel.isBehind(modelContext) {
+                    readPlaces()
+                }
                 rebuildAnnotations()
             }
             }
@@ -124,10 +131,14 @@ struct FrequentPlacesMapView: View {
             .presentationDetents([.medium])
         }
         .task {
-            viewModel.refresh(places: places)
-            // Once. This runs again when a place's screen is popped, and the
-            // camera stays where the person left it. Not `hasInitializedCamera`:
-            // the map can report its first region before this runs.
+            // This runs again when a place's screen is popped: from the
+            // list too, with the map behind it, and with nothing changed.
+            if isOnScreen, viewModel.isBehind(modelContext) {
+                readPlaces()
+            }
+            // Once: the camera stays where the person left it. Not
+            // `hasInitializedCamera`: the map can report its first region
+            // before this runs.
             if !hasOpened {
                 hasOpened = openOnPlaces()
             }
@@ -140,17 +151,42 @@ struct FrequentPlacesMapView: View {
             if phase == .background, let lastCamera {
                 cameraPosition = .camera(lastCamera)
             }
+            // What was recorded while the app was away, and after a night
+            // the last 30 days are other days. Not every time: a look at
+            // Control Center ends here too.
+            if phase == .active {
+                readPlacesIfBehind()
+            }
         }
         .onReturnToScreen {
-            viewModel.refresh(places: places)
+            // Whatever the store's counts say: a stay moved to another place
+            // in the Journal leaves them as they were, and on iOS 17 tells
+            // neither place (seen on 17.2).
+            readPlaces()
+            if !hasOpened {
+                hasOpened = openOnPlaces()
+            }
             rebuildAnnotations()
+        }
+        .onChange(of: viewModel.isOutOfDate) { _, isOutOfDate in
+            // Under a place's own screen the map waits for the way back:
+            // every edit made there would have all the places read again.
+            // In the background it waits for the app to come back.
+            if isOutOfDate, openedPlace == nil, scenePhase == .active {
+                readPlacesIfBehind()
+            }
+        }
+        .onChange(of: openedPlace) { _, place in
+            if place == nil {
+                readPlacesIfBehind()
+            }
         }
         .onChange(of: placesDisplayKey) { _, _ in
             // A place deleted from its own screen leaves no pin to deselect.
             if selectedPlace?.isLive == false {
                 selectedPlace = nil
             }
-            viewModel.refresh(places: places)
+            readPlaces()
             // The first places came after the map did.
             if !hasOpened {
                 hasOpened = openOnPlaces()
@@ -158,10 +194,21 @@ struct FrequentPlacesMapView: View {
             rebuildAnnotations()
         }
         // The camera stays where it is: a filter says which pins, not where
-        // to look.
+        // to look, and so does the time range.
         .onChange(of: filters) { _, _ in
-            // Behind the list, the return to the screen rebuilds them.
+            // Behind the list, the return to the screen reads them.
             if isOnScreen {
+                readPlaces()
+                rebuildAnnotations()
+            }
+        }
+        .onChange(of: range) { _, _ in
+            if isOnScreen {
+                readPlaces()
+                // A map that had no place to open on may have one now.
+                if !hasOpened {
+                    hasOpened = openOnPlaces()
+                }
                 rebuildAnnotations()
             }
         }
@@ -183,8 +230,16 @@ struct FrequentPlacesMapView: View {
         places.map { "\($0.id)|\($0.displayName)|\($0.emoji)|\($0.category ?? "")" }
     }
 
-    private func mapRankings() -> [PlaceRanking] {
-        MapPlaces.rankings(places: places, monthly: viewModel.monthlyPlaces, filters: filters)
+    private func readPlaces() {
+        viewModel.refresh(places: places, filters: filters, range: range, in: modelContext)
+    }
+
+    /// For a map that is being looked at: behind the list or another tab,
+    /// the return to the screen reads them.
+    private func readPlacesIfBehind() {
+        guard isOnScreen, viewModel.isBehind(modelContext) else { return }
+        readPlaces()
+        rebuildAnnotations()
     }
 
     /// `.automatic` cannot do this: it fits the annotations, and they are
@@ -195,8 +250,16 @@ struct FrequentPlacesMapView: View {
         // Every place the map can show, whatever the filters: the camera is
         // set once, and a filter turned off later must not reveal pins that
         // are out of view.
-        let everyPlace = MapPlaces.rankings(places: places, monthly: viewModel.monthlyPlaces)
-        guard let region = MapClustering.overviewRegion(for: everyPlace.map { $0.place.coordinate }) else { return false }
+        let everyPlace = filters.isActive
+            ? MapPlaces.rankings(
+                places: places,
+                monthly: viewModel.monthlyPlaces,
+                range: range,
+                minStayMinutes: viewModel.minStayMinutes
+            )
+            : viewModel.mapRankings
+        let coordinates = MapPlaces.openingOrder(everyPlace).map { $0.place.coordinate }
+        guard let region = MapClustering.overviewRegion(for: coordinates) else { return false }
         hasInitializedCamera = true
         cameraPosition = .region(region)
         visibleRegion = region
@@ -205,7 +268,7 @@ struct FrequentPlacesMapView: View {
 
     /// Rebuilds annotations only when region or data changes — not on every render.
     private func rebuildAnnotations() {
-        let rankings = mapRankings()
+        let rankings = viewModel.mapRankings
         // A card for a place whose pin a filter took away would point at
         // nothing.
         if let selected = selectedPlace, !rankings.contains(where: { $0.place.id == selected.id }) {
@@ -214,7 +277,12 @@ struct FrequentPlacesMapView: View {
         let newAnnotations: [any MapAnnotationItem]
         if let region = visibleRegion {
             let clusterRadius = region.span.latitudeDelta * MapClustering.radiusFactor
-            newAnnotations = clusterItems(from: rankings, radius: clusterRadius)
+            // Clustered whole and then cut down to those near the view: a
+            // cluster is the same places wherever the camera is.
+            newAnnotations = MapClustering.drawn(
+                clusterItems(from: rankings, radius: clusterRadius),
+                around: region
+            ) { $0.coordinate }
         } else {
             newAnnotations = rankings.map { SingleItem(ranking: $0) }
         }

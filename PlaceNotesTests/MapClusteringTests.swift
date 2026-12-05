@@ -42,6 +42,21 @@ final class MapClusteringTests: XCTestCase {
         XCTAssertEqual(result, [[0, 1], [2]])
     }
 
+    func testGroupsHoldEveryElementWithinRadiusOfTheAnchor() {
+        let result = groups([c(0, 0), c(0.001, 0.001), c(0.002, 0.002), c(5, 5)], radius: 0.01)
+        XCTAssertEqual(result, [[0, 1, 2], [3]])
+    }
+
+    func testGroupsLookPastAnElementTooFarNorth() {
+        let result = groups([c(0, 0), c(5, 0), c(0.001, 0)], radius: 0.01)
+        XCTAssertEqual(result, [[0, 2], [1]])
+    }
+
+    func testGroupsLeaveOutAnElementExactlyAtTheRadius() {
+        let result = groups([c(0, 0), c(0.5, 0), c(0, 0.5)], radius: 0.5)
+        XCTAssertEqual(result, [[0], [1], [2]])
+    }
+
     func testGroupsOfNothingIsEmpty() {
         XCTAssertTrue(groups([], radius: 0.01).isEmpty)
     }
@@ -217,5 +232,91 @@ final class MapClusteringTests: XCTestCase {
         guard case .list = MapClustering.tapAction(for: coords, visible: afterFirstZoom) else {
             return XCTFail("expected the list")
         }
+    }
+
+    // MARK: drawn
+
+    private let blocks = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 37.77, longitude: -122.42),
+        span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.01)
+    )
+
+    private func drawn(_ coords: [CLLocationCoordinate2D], around region: MKCoordinateRegion) -> [Int] {
+        MapClustering.drawn(Array(coords.indices), around: region) { coords[$0] }
+    }
+
+    /// Which of a few is drawn when there is room for one of them: places
+    /// in the middle of the view take the rest of it.
+    private func drawn(of candidates: [CLLocationCoordinate2D], around region: MKCoordinateRegion) -> [Int] {
+        let crowd = Array(repeating: region.center, count: MapClustering.drawnLimit - 1)
+        return drawn(candidates + crowd, around: region).filter { $0 < candidates.count }
+    }
+
+    func testAsManyAsTheMapTakesAreAllDrawnHoweverFarAway() {
+        let tokyo = c(35.68, 139.76)
+        let coords = Array(repeating: blocks.center, count: MapClustering.drawnLimit - 1) + [tokyo]
+
+        XCTAssertEqual(drawn(coords, around: blocks), Array(coords.indices))
+    }
+
+    func testPastThatTheNearestToTheViewAreDrawnInTheirOrder() {
+        let tokyo = c(35.68, 139.76)
+        let oakland = c(37.80, -122.27)
+        let onScreen = c(37.775, -122.418)
+        let aViewAway = c(37.785, -122.428)
+        let crowd = Array(repeating: blocks.center, count: MapClustering.drawnLimit - 2)
+
+        let kept = drawn([tokyo, onScreen] + crowd + [oakland, aViewAway], around: blocks)
+
+        XCTAssertEqual(kept, Array(1..<MapClustering.drawnLimit) + [MapClustering.drawnLimit + 1])
+    }
+
+    func testNoMoreThanTheMapTakesAreDrawnAndOfEquallyNearOnesTheFirst() {
+        let crowd = Array(repeating: blocks.center, count: MapClustering.drawnLimit * 3)
+
+        XCTAssertEqual(drawn(crowd, around: blocks), Array(0..<MapClustering.drawnLimit))
+    }
+
+    /// The screen is taller than it is wide: what is six tenths of it to
+    /// the north is nearer than what is eight tenths of it to the east,
+    /// though that is fewer degrees away.
+    func testNearIsCountedInViewsAndNotInDegrees() {
+        let center = blocks.center
+        let north = c(center.latitude + 0.6 * blocks.span.latitudeDelta, center.longitude)
+        let east = c(center.latitude, center.longitude + 0.8 * blocks.span.longitudeDelta)
+        let lessEast = c(center.latitude, center.longitude + 0.5 * blocks.span.longitudeDelta)
+
+        XCTAssertEqual(drawn(of: [east, north], around: blocks), [1])
+        XCTAssertEqual(drawn(of: [lessEast, north], around: blocks), [0])
+    }
+
+    /// A corner of the view is no nearer than the edge it lies on.
+    /// The corner is the nearer by its larger axis, and the farther by
+    /// its smaller one, by the two added up and as the crow flies.
+    func testNearIsTheLargerOfTheTwoAxes() {
+        let center = blocks.center
+        let corner = c(center.latitude + 0.6 * blocks.span.latitudeDelta, center.longitude + 0.6 * blocks.span.longitudeDelta)
+        let side = c(center.latitude + 0.7 * blocks.span.latitudeDelta, center.longitude)
+
+        XCTAssertEqual(drawn(of: [corner, side], around: blocks), [0])
+    }
+
+    func testAViewAtTheAntimeridianDrawsWhatLiesJustAcrossIt() {
+        let dateLine = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 0, longitude: 179.99),
+            span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
+        )
+
+        XCTAssertEqual(drawn(of: [c(0, 179.0), c(0, -179.99)], around: dateLine), [1])
+    }
+
+    func testAViewWithNoSizeDrawsNoMoreEitherAndWhatIsInItsMiddle() {
+        let point = MKCoordinateRegion(center: blocks.center, span: MKCoordinateSpan(latitudeDelta: 0, longitudeDelta: 0))
+        let coords = (0..<MapClustering.drawnLimit * 2).map { c(37.0 + Double($0) * 0.01, -122.0) } + [blocks.center]
+
+        let kept = drawn(coords, around: point)
+
+        XCTAssertEqual(kept.count, MapClustering.drawnLimit)
+        XCTAssertEqual(kept.last, coords.count - 1)
     }
 }

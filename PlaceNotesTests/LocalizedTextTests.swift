@@ -133,6 +133,14 @@ final class LocalizedTextTests: XCTestCase {
         XCTAssertEqual([0, 3, 9, 12, 15, 20].map { PlaceInsight.hourLabel($0, bundle: zh) }, ["午夜", "凌晨 3 点", "上午 9 点", "中午", "下午 3 点", "晚上 8 点"])
     }
 
+    /// By the keys the code holds, so a title that is not in the catalogue
+    /// shows here.
+    func testEveryMapRangeHasAChineseName() throws {
+        let zh = try bundle("zh-Hans")
+        let names = MapTimeRange.allCases.map { zh.localizedString(forKey: $0.title.key, value: nil, table: nil) }
+        XCTAssertEqual(names, ["近 30 天", "近 1 年", "全部时间"])
+    }
+
     func testShellAndCaptureTextIsTranslated() throws {
         let expected: [(String, String)] = [
             ("Tracking Disabled", "追踪已关闭"),
@@ -144,6 +152,8 @@ final class LocalizedTextTests: XCTestCase {
             ("This week", "本周"),
             ("Places and notes", "地点和笔记"),
             ("In a note: %@", "笔记里写着：%@"),
+            ("Time range", "时间范围"),
+            ("Time range and filters", "时间范围与筛选"),
             ("Delete All Data?", "删除所有数据？"),
             ("Saving photo…", "正在存储照片…"),
             ("Mostly weekend evenings here", "多在周末晚上到访"),

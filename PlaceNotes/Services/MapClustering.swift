@@ -26,19 +26,22 @@ enum MapClustering {
         coordinate: (Element) -> CLLocationCoordinate2D
     ) -> [[Element]] {
         let coordinates = elements.map(coordinate)
-        var used = Set<Int>()
+        var isUsed = [Bool](repeating: false, count: elements.count)
         var result: [[Element]] = []
 
-        for anchor in elements.indices where !used.contains(anchor) {
-            used.insert(anchor)
+        for anchor in elements.indices where !isUsed[anchor] {
+            isUsed[anchor] = true
             var group = [elements[anchor]]
 
-            for other in elements.indices where other > anchor && !used.contains(other) {
+            for other in elements.indices.dropFirst(anchor + 1) where !isUsed[other] {
                 let latitudeGap = abs(coordinates[anchor].latitude - coordinates[other].latitude)
+                // The cheap test first: with every place in view, this
+                // runs for each pair of them.
+                guard latitudeGap < radius else { continue }
                 let longitudeGap = abs(wrapped(coordinates[anchor].longitude - coordinates[other].longitude))
-                if latitudeGap < radius && longitudeGap < radius {
+                if longitudeGap < radius {
                     group.append(elements[other])
-                    used.insert(other)
+                    isUsed[other] = true
                 }
             }
 
@@ -129,6 +132,36 @@ enum MapClustering {
         let span = 360 - widestGap
         let center = (start + span / 2).truncatingRemainder(dividingBy: 360)
         return (center > 180 ? center - 360 : center, span)
+    }
+
+    /// How many annotations the map is handed at once. Each one costs it
+    /// time whenever any of them changes: with eight hundred, about half a
+    /// second at the end of every zoom.
+    static let drawnLimit = 100
+
+    /// What to hand the map: everything while that is little, and past
+    /// `drawnLimit` the nearest to the middle of the view. Near is counted
+    /// in views, so a tall screen reaches as far up as it does across. A
+    /// pan that goes past them finds its pins when it ends.
+    static func drawn<Element>(
+        _ elements: [Element],
+        around region: MKCoordinateRegion,
+        coordinate: (Element) -> CLLocationCoordinate2D
+    ) -> [Element] {
+        guard elements.count > drawnLimit else { return elements }
+        let latitudeSpan = max(region.span.latitudeDelta, .leastNonzeroMagnitude)
+        let longitudeSpan = max(region.span.longitudeDelta, .leastNonzeroMagnitude)
+        let distances = elements.map { element in
+            let place = coordinate(element)
+            return max(
+                abs(place.latitude - region.center.latitude) / latitudeSpan,
+                abs(wrapped(place.longitude - region.center.longitude)) / longitudeSpan
+            )
+        }
+        let nearest = elements.indices
+            .sorted { distances[$0] != distances[$1] ? distances[$0] < distances[$1] : $0 < $1 }
+            .prefix(drawnLimit)
+        return nearest.sorted().map { elements[$0] }
     }
 
     /// Two elements with one key must not both become annotations; the first
