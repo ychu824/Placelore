@@ -3690,6 +3690,16 @@
           }
         }
       }
+    },
+    "Opens the visit history" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开到访记录"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

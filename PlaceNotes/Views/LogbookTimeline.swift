@@ -356,7 +356,7 @@ private struct LogbookRows: View {
     }
 }
 
-private extension View {
+extension View {
     func logbookHeader() -> some View {
         font(.headline)
             .foregroundStyle(.theme(.textPrimary))

@@ -169,26 +169,30 @@ private struct VisitTimeColumn: View {
 
 /// A stay still open grows by the minute, as the card above the list does.
 /// A closed one is drawn once.
-struct VisitDuration: View {
+private struct VisitDuration: View {
     @Environment(\.isOnScreen) private var isOnScreen
 
     let visit: Visit
     let cap: Date?
 
     var body: some View {
-        if visit.departureDate == nil, cap == nil {
-            TimelineView(.animation(minimumInterval: 60, paused: !isOnScreen)) { context in
-                Text(visit.effectiveDurationString(cappedAt: nil, now: context.date))
+        // Drawn by the minute, and on its own: its row is not asked whether
+        // the stay is still there.
+        if visit.isLive {
+            if visit.departureDate == nil, cap == nil {
+                TimelineView(.animation(minimumInterval: 60, paused: !isOnScreen)) { context in
+                    Text(visit.effectiveDurationString(cappedAt: nil, now: context.date))
+                        .visitDurationStyle()
+                }
+            } else {
+                Text(visit.effectiveDurationString(cappedAt: cap))
                     .visitDurationStyle()
             }
-        } else {
-            Text(visit.effectiveDurationString(cappedAt: cap))
-                .visitDurationStyle()
         }
     }
 }
 
-private extension Text {
+extension Text {
     func visitDurationStyle() -> some View {
         font(.themeNumeral(.caption))
             .foregroundStyle(.theme(.accent))

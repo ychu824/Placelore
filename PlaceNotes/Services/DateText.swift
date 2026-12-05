@@ -27,6 +27,10 @@ enum DateText {
         date.formatted(style(locale, timeZone).month(.abbreviated).day().year())
     }
 
+    static func spokenDayMonthYear(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).month(.wide).day().year())
+    }
+
     /// The two times of one day, joined the way the language joins them.
     static func timeRange(_ start: Date, _ end: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         (start..<max(start, end)).formatted(
@@ -39,10 +43,11 @@ enum DateText {
         _ start: Date,
         _ end: Date,
         withYear: Bool,
+        month: Date.IntervalFormatStyle.Symbol.Month = .abbreviated,
         locale: Locale = .current,
         timeZone: TimeZone = .current
     ) -> String {
-        let days = Date.IntervalFormatStyle(locale: locale, timeZone: timeZone).month(.abbreviated).day().hour().minute()
+        let days = Date.IntervalFormatStyle(locale: locale, timeZone: timeZone).month(month).day().hour().minute()
         return (start..<max(start, end)).formatted(withYear ? days.year() : days)
     }
 

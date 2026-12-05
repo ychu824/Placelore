@@ -4,6 +4,8 @@ import SwiftData
 struct PlaceDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isOnScreen) private var isOnScreen
     let place: Place
 
     /// Read for its updates alone. On iOS 17 a deleted model tells no one
@@ -19,6 +21,7 @@ struct PlaceDetailView: View {
     /// The figures of a stay still open are of the moment they were drawn:
     /// they are drawn again when the tab comes back.
     @State private var returns = 0
+    @State private var showsAllVisits = false
 
     private var sortedEntries: [JournalEntry] {
         place.journalEntries.sorted { $0.date > $1.date }
@@ -59,20 +62,35 @@ struct PlaceDetailView: View {
             isLeaving = true
             dismiss()
         }
+        // From state and outside the live branch: a link in the card would
+        // take the list off the stack with it when the fourth stay goes.
+        .navigationDestination(isPresented: $showsAllVisits) {
+            PlaceVisitsList(place: place)
+        }
         .onReturnToScreen {
             returns += 1
+        }
+        // The app was away: the row of an open stay goes on by the minute,
+        // and the tiles are of the moment they were drawn.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, isOnScreen {
+                returns += 1
+            }
         }
     }
 
     private var livePlace: some View {
-        let summary = PlaceSummary(place)
+        let now = Date()
+        let summary = PlaceSummary(place, now: now)
         return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 PlaceDetailHeader(place: place, heat: summary.heat)
 
                 PlaceStatTiles(summary: summary)
 
-                PlaceVisitsCard(place: place, visits: PlaceVisits.newestFirst(of: place))
+                PlaceVisitsCard(visits: PlaceVisits.newestFirst(of: place), now: now) {
+                    showsAllVisits = true
+                }
 
                 Divider()
 
