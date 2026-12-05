@@ -76,6 +76,8 @@ struct JournalPhotoFeed: View {
                 PlaceDetailView(place: place)
             } else {
                 ContentUnavailableView("Place unavailable", systemImage: "mappin.slash")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.theme(.background))
             }
         }
     }
