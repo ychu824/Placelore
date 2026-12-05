@@ -7,6 +7,16 @@ struct PlacesListQuery: Equatable {
     var searchText = ""
     var sort = PlaceSort.hottest
     var filters = PlaceFilters()
+    /// The search field is in use, with or without text in it yet.
+    var isSearching = false
+
+    var hasSearchText: Bool {
+        searchText.contains { !$0.isWhitespace }
+    }
+
+    /// From the moment the field is in use, so that the first letter
+    /// typed does not wait for the notes to be read.
+    var readsNotes: Bool { isSearching || hasSearchText }
 }
 
 private struct PlacesListQueryKey: EnvironmentKey {
@@ -50,7 +60,7 @@ struct PlacesList: View, Equatable {
 
     var body: some View {
         let _ = returns
-        PlacesListRows(
+        PlacesListNotes(
             listed: PlaceCatalog.items(from: places, minStayMinutes: settings.minStayMinutes, now: Date())
         )
         .onReturnToScreen {
@@ -61,17 +71,33 @@ struct PlacesList: View, Equatable {
     }
 }
 
+/// Reads what was written at the places, for a search and only during
+/// one. It stands between the figures and the rows: a note written or
+/// changed does not pay for the figures, and a keystroke pays for neither,
+/// since all this takes from the query is whether there is a search.
+private struct PlacesListNotes: View {
+    @Environment(\.placesListQuery.readsNotes) private var readsNotes
+    @Query private var entries: [JournalEntry]
+
+    let listed: [PlaceListItem]
+
+    var body: some View {
+        PlacesListRows(listed: listed, notes: readsNotes ? PlaceNotes(entries) : PlaceNotes())
+    }
+}
+
 private struct PlacesListRows: View {
     @Environment(\.placesListQuery) private var query
 
     let listed: [PlaceListItem]
+    let notes: PlaceNotes
 
     @State private var editRequest: PlaceEditRequest?
 
     private var searchText: String { query.searchText }
 
     var body: some View {
-        let shown = PlaceCatalog.shown(listed, query: searchText, filters: query.filters, sort: query.sort)
+        let shown = PlaceCatalog.shown(listed, notes: notes, query: searchText, filters: query.filters, sort: query.sort)
 
         Group {
             if listed.isEmpty {
@@ -158,30 +184,70 @@ private struct PlaceListRow: View {
     let item: PlaceListItem
 
     var body: some View {
-        PlaceRowLayout(glyph: PlaceGlyph(place: item.place)) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.place.displayName)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.theme(.textPrimary))
+        VStack(alignment: .leading, spacing: 4) {
+            PlaceRowLayout(glyph: PlaceGlyph(place: item.place)) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.place.displayName)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.theme(.textPrimary))
 
-                if item.place.displayName != item.place.name {
-                    Text(item.place.name)
-                        .font(.caption2)
-                        .foregroundStyle(.theme(.textSecondary))
-                        .accessibilityLabel(Text("Original name: \(item.place.name)"))
+                    if item.place.displayName != item.place.name {
+                        Text(item.place.name)
+                            .font(.caption2)
+                            .foregroundStyle(.theme(.textSecondary))
+                            .accessibilityLabel(Text("Original name: \(item.place.name)"))
+                    }
+
+                    PlaceSubtitle(category: item.place.category, location: item.place.cityAndState)
                 }
-
-                PlaceSubtitle(category: item.place.category, location: item.place.cityAndState)
+            } trailing: { alignment in
+                VStack(alignment: alignment, spacing: 4) {
+                    Text("\(item.visitCount) visits")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.theme(.accent))
+                    HeatChip(intensity: FlameIntensity(visitCount: item.visitCount))
+                }
             }
-        } trailing: { alignment in
-            VStack(alignment: alignment, spacing: 4) {
-                Text("\(item.visitCount) visits")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.theme(.accent))
-                HeatChip(intensity: FlameIntensity(visitCount: item.visitCount))
+
+            // Under the row and not in its first column: it has the width
+            // of the row there, and the glyph and the count stay by the name.
+            if let quote = item.quote {
+                PlaceNoteQuote(quote: quote)
+                    .indentedPastPlaceGlyph()
             }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The words a search found in a note, under the place they were written at.
+private struct PlaceNoteQuote: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let quote: NoteSnippet
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: "text.quote")
+                .font(.caption2)
+                .foregroundStyle(.theme(.textSecondary))
+            Text(styled)
+                .font(.caption)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 5 : 2)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("In a note: \(quote.spoken)"))
+    }
+
+    private var styled: AttributedString {
+        quote.runs.reduce(into: AttributedString()) { styled, run in
+            var piece = AttributedString(run.text)
+            piece.foregroundColor = Color.theme(run.isFound ? .textPrimary : .textSecondary)
+            if run.isFound {
+                piece.inlinePresentationIntent = .stronglyEmphasized
+            }
+            styled.append(piece)
+        }
     }
 }

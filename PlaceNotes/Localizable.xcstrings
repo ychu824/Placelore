@@ -2079,16 +2079,6 @@
         }
       }
     },
-    "Name, category, city, or state" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名称、类别、城市或省/州"
-          }
-        }
-      }
-    },
     "Nearby places" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3737,6 +3727,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择月份"
+          }
+        }
+      }
+    },
+    "Places and notes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地点和笔记"
+          }
+        }
+      }
+    },
+    "In a note: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笔记里写着：%@"
           }
         }
       }

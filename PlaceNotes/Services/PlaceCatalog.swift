@@ -8,6 +8,8 @@ struct PlaceListItem: Identifiable {
     let visitCount: Int
     let totalMinutes: Int
     let lastArrival: Date?
+    /// Set by a search that found the place by a note and by nothing else.
+    var quote: NoteSnippet?
 
     /// `Place.id` is not unique in the store, and a list with two rows of
     /// one identity is undefined behaviour.
@@ -75,18 +77,27 @@ enum PlaceCatalog {
     }
 
     /// What the list shows of `items`: a place has to pass the filters and
-    /// the search, both.
+    /// the search, both. The search finds a place by what it is or by what
+    /// was written there, and a row found by a note alone quotes it: its
+    /// name does not say why it is there.
     static func shown(
         _ items: [PlaceListItem],
+        notes: PlaceNotes = PlaceNotes(),
         query: String,
         filters: PlaceFilters,
         sort: PlaceSort,
         bundle: Bundle = .main
     ) -> [PlaceListItem] {
-        sorted(
-            items.filter { filters.matches($0.place) && matches($0.place, query: query, bundle: bundle) },
-            by: sort
-        )
+        let words = SearchWords(query)
+        let found: [PlaceListItem] = items.compactMap { item in
+            guard filters.matches(item.place) else { return nil }
+            var item = item
+            item.quote = nil
+            guard let words, !matches(item.place, words: words, bundle: bundle) else { return item }
+            item.quote = PlaceNotes.quote(in: notes[item.id], holding: words)
+            return item.quote == nil ? nil : item
+        }
+        return sorted(found, by: sort)
     }
 
     /// A total order: two places of one name and the same figures must not
@@ -110,16 +121,18 @@ enum PlaceCatalog {
     }
 
     static func matches(_ place: Place, query: String, bundle: Bundle = .main) -> Bool {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return true }
+        guard let words = SearchWords(query) else { return true }
+        return matches(place, words: words, bundle: bundle)
+    }
 
+    private static func matches(_ place: Place, words: SearchWords, bundle: Bundle) -> Bool {
         var fields: [String?] = [place.name, place.nickname, place.city, place.state]
         if let category = place.category, !category.isEmpty {
             fields.append(category)
             fields.append(PlaceCategorizer.localizedLabel(for: category, bundle: bundle))
         }
         return fields.contains { field in
-            field?.range(of: query, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil
+            field.map(SearchText.straightened)?.range(of: words.plain, options: SearchText.options) != nil
         }
     }
 }

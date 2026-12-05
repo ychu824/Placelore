@@ -22,7 +22,12 @@ struct PlacesView: View {
                 .equatable()
                 .environment(
                     \.placesListQuery,
-                    PlacesListQuery(searchText: shell.searchText, sort: shell.sort, filters: shell.filters)
+                    PlacesListQuery(
+                        searchText: shell.searchText,
+                        sort: shell.sort,
+                        filters: shell.filters,
+                        isSearching: shell.isSearching
+                    )
                 )
                 .environment(\.clearPlaceFilters) { shell.filters = PlaceFilters() }
                 .keptAlive(shown: shell.mode == .list)
@@ -34,7 +39,7 @@ struct PlacesView: View {
             text: $shell.searchText,
             isPresented: isSearching,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Name, category, city, or state"
+            prompt: "Places and notes"
         )
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
