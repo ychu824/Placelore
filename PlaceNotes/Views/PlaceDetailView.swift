@@ -16,6 +16,9 @@ struct PlaceDetailView: View {
     @State private var showDeleteConfirmation = false
     @State private var editRequest: PlaceEditRequest?
     @State private var isLeaving = false
+    /// The figures of a stay still open are of the moment they were drawn:
+    /// they are drawn again when the tab comes back.
+    @State private var returns = 0
 
     private var sortedEntries: [JournalEntry] {
         place.journalEntries.sorted { $0.date > $1.date }
@@ -33,6 +36,7 @@ struct PlaceDetailView: View {
 
     var body: some View {
         let _ = stored.count
+        let _ = returns
         // The place can be deleted while this screen is pushed in a tab
         // that is kept alive behind another one.
         Group {
@@ -55,6 +59,9 @@ struct PlaceDetailView: View {
             isLeaving = true
             dismiss()
         }
+        .onReturnToScreen {
+            returns += 1
+        }
     }
 
     private var livePlace: some View {
@@ -64,6 +71,8 @@ struct PlaceDetailView: View {
                 PlaceDetailHeader(place: place, heat: summary.heat)
 
                 PlaceStatTiles(summary: summary)
+
+                PlaceVisitsCard(place: place)
 
                 Divider()
 

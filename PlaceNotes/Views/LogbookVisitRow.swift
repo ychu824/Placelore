@@ -169,7 +169,7 @@ private struct VisitTimeColumn: View {
 
 /// A stay still open grows by the minute, as the card above the list does.
 /// A closed one is drawn once.
-private struct VisitDuration: View {
+struct VisitDuration: View {
     @Environment(\.isOnScreen) private var isOnScreen
 
     let visit: Visit
