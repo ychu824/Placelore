@@ -19,6 +19,33 @@ enum DateText {
         date.formatted(style(locale, timeZone).weekday(.wide).month(.wide).day())
     }
 
+    static func shortWeekdayAndDay(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    static func dayMonthYear(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        date.formatted(style(locale, timeZone).month(.abbreviated).day().year())
+    }
+
+    /// The two times of one day, joined the way the language joins them.
+    static func timeRange(_ start: Date, _ end: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        (start..<max(start, end)).formatted(
+            Date.IntervalFormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: timeZone)
+        )
+    }
+
+    /// Two moments on different days, each with its day.
+    static func dayAndTimeRange(
+        _ start: Date,
+        _ end: Date,
+        withYear: Bool,
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
+    ) -> String {
+        let days = Date.IntervalFormatStyle(locale: locale, timeZone: timeZone).month(.abbreviated).day().hour().minute()
+        return (start..<max(start, end)).formatted(withYear ? days.year() : days)
+    }
+
     static func monthYear(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         date.formatted(style(locale, timeZone).month(.abbreviated).year())
     }
