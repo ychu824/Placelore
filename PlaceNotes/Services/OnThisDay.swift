@@ -34,6 +34,20 @@ enum OnThisDay {
         }?.pick
     }
 
+    /// What the card says of a stay nothing was written about.
+    static func fallbackLine(
+        for visit: Visit,
+        locale: Locale = .current,
+        timeZone: TimeZone = .current,
+        bundle: Bundle = .main
+    ) -> String {
+        let time = DateText.time(visit.arrivalDate, locale: locale, timeZone: timeZone)
+        // A stay the tracker lost has no length to tell.
+        let minutes = visit.durationMinutes
+        guard minutes > 0 else { return time }
+        return "\(time) · \(DurationText.short(minutes: minutes, bundle: bundle))"
+    }
+
     private static func rank(of visit: Visit, now: Date) -> Int {
         guard let note = StayEntries.note(for: visit, now: now) else { return 0 }
         return note.photoCount > 0 ? 2 : 1

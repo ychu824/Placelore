@@ -171,6 +171,41 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertEqual(pick(), OnThisDayPick(visit: photographed, yearsAgo: 2))
     }
 
+    func testAStayNothingWasWrittenAboutIsToldByItsTimeAndLength() throws {
+        let stay = makeStay(at: date(2025, 12, 5, 9, 42), minutes: 72)
+
+        let line = OnThisDay.fallbackLine(
+            for: stay,
+            locale: Locale(identifier: "en_US"),
+            timeZone: calendar.timeZone,
+            bundle: try bundle("en")
+        )
+
+        XCTAssertTrue(line.hasPrefix("9:42"), line)
+        XCTAssertTrue(line.contains("AM"), line)
+        XCTAssertTrue(line.hasSuffix(" · 1h 12m"), line)
+    }
+
+    func testAStayThatWasNeverClosedIsToldByItsTimeAlone() throws {
+        let stay = Visit(arrivalDate: date(2025, 12, 5, 9, 42), departureDate: nil, place: place)
+        place.visits.append(stay)
+
+        let line = OnThisDay.fallbackLine(
+            for: stay,
+            locale: Locale(identifier: "en_US"),
+            timeZone: calendar.timeZone,
+            bundle: try bundle("en")
+        )
+
+        XCTAssertTrue(line.hasPrefix("9:42"), line)
+        XCTAssertTrue(line.hasSuffix("AM"), line)
+    }
+
+    private func bundle(_ language: String) throws -> Bundle {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+        return try XCTUnwrap(Bundle(path: path))
+    }
+
     func testAnEntryWithNothingInItIsNoText() {
         let recent = makeStay(at: date(2025, 12, 5))
         let older = makeStay(at: date(2024, 12, 5))
