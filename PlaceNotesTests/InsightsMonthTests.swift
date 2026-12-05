@@ -54,6 +54,19 @@ final class InsightsMonthTests: XCTestCase {
 
     // MARK: - The month
 
+    /// A month begins a day earlier everywhere to the west of the line: read
+    /// there, the first instant of March is still in February.
+    func testTheMonthIsNamedInTheCalendarsTimeZone() {
+        let kiritimati = calendar("Pacific/Kiritimati")
+        let zone = kiritimati.timeZone
+        let midMarch = moment(2025, 3, 15, in: kiritimati)
+
+        let name = report([], for: midMarch, in: kiritimati).month
+
+        XCTAssertEqual(name, DateText.fullMonthYear(midMarch, timeZone: zone))
+        XCTAssertNotEqual(name, DateText.fullMonthYear(moment(2025, 2, 15, in: kiritimati), timeZone: zone))
+    }
+
     func testTheReportKnowsWhereItsMonthStarts() {
         let cafe = place("Cafe", at: [moment(2026, 11, 10)])
 
