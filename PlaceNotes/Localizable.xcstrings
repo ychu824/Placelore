@@ -3523,6 +3523,16 @@
           }
         }
       }
+    },
+    "%@ total · last visit %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %1$@ · 上次到访 %2$@"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

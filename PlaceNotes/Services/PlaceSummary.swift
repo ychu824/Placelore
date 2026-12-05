@@ -33,6 +33,28 @@ struct PlaceSummary: Equatable {
         self.photoCount = photoCount
     }
 
+    /// With its year once it is not this year's: "Nov 9" would read as the
+    /// last one.
+    func lastVisitText(now: Date = Date(), locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
+        guard let lastArrival else { return nil }
+        var calendar = Calendar.current
+        calendar.timeZone = timeZone
+        return calendar.isDate(lastArrival, equalTo: now, toGranularity: .year)
+            ? DateText.monthDay(lastArrival, locale: locale, timeZone: timeZone)
+            : DateText.monthYear(lastArrival, locale: locale, timeZone: timeZone)
+    }
+
+    func detailLine(
+        now: Date = Date(),
+        locale: Locale = .current,
+        timeZone: TimeZone = .current,
+        bundle: Bundle = .main
+    ) -> String? {
+        guard let lastVisit = lastVisitText(now: now, locale: locale, timeZone: timeZone) else { return nil }
+        let total = DurationText.short(minutes: totalMinutes, bundle: bundle)
+        return String(localized: "\(total) total · last visit \(lastVisit)", bundle: bundle)
+    }
+
     /// The same rule as the pin and the list row: heat follows the visits.
     var heat: FlameIntensity {
         FlameIntensity(visitCount: visitCount)

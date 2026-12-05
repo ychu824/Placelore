@@ -99,6 +99,75 @@ final class PlaceSummaryTests: XCTestCase {
         XCTAssertEqual(summary.heat, .hot)
     }
 
+    // MARK: - Texts. `noon` is May 28, 2026, 20:26 UTC.
+
+    private let utc = TimeZone(identifier: "UTC")!
+    private let en = Locale(identifier: "en_US")
+
+    private func bundle(_ language: String) throws -> Bundle {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+        return try XCTUnwrap(Bundle(path: path))
+    }
+
+    func testALastVisitThisYearIsWrittenAsMonthAndDay() {
+        let place = makePlace()
+        addStay(to: place, hoursAgo: 24, minutes: 90)
+
+        let text = PlaceSummary(place, now: noon).lastVisitText(now: noon, locale: en, timeZone: utc)
+
+        XCTAssertEqual(text, "May 27")
+    }
+
+    /// "Nov 9" would read as this year's.
+    func testALastVisitInAnEarlierYearNamesTheYear() {
+        let place = makePlace()
+        addStay(to: place, hoursAgo: 24 * 200, minutes: 30)
+
+        let text = PlaceSummary(place, now: noon).lastVisitText(now: noon, locale: en, timeZone: utc)
+
+        XCTAssertEqual(text, "Nov 2025")
+    }
+
+    func testTheYearOfALastVisitIsReadInTheGivenTimeZone() {
+        let place = makePlace()
+        // January 1, 2026, 05:00 UTC is still December 31, 2025 in Los Angeles.
+        let arrival = Date(timeIntervalSince1970: 1_767_243_600)
+        context.insert(Visit(arrivalDate: arrival, departureDate: arrival.addingTimeInterval(1800), place: place))
+        let summary = PlaceSummary(place, now: noon)
+
+        XCTAssertEqual(summary.lastVisitText(now: noon, locale: en, timeZone: utc), "Jan 1")
+        XCTAssertEqual(
+            summary.lastVisitText(now: noon, locale: en, timeZone: TimeZone(identifier: "America/Los_Angeles")!),
+            "Dec 2025"
+        )
+    }
+
+    func testTheLineUnderTheNameGivesTheTotalTimeAndTheLastVisit() throws {
+        let place = makePlace()
+        addStay(to: place, hoursAgo: 48, minutes: 60)
+        addStay(to: place, hoursAgo: 24, minutes: 90)
+        let summary = PlaceSummary(place, now: noon)
+
+        XCTAssertEqual(
+            summary.detailLine(now: noon, locale: en, timeZone: utc, bundle: try bundle("en")),
+            "2h 30m total · last visit May 27"
+        )
+        let chinese = try XCTUnwrap(summary.detailLine(
+            now: noon, locale: Locale(identifier: "zh_Hans_CN"), timeZone: utc, bundle: try bundle("zh-Hans")
+        ))
+        XCTAssertTrue(chinese.hasPrefix("共 "), chinese)
+        XCTAssertTrue(chinese.hasSuffix("上次到访 5月27日"), chinese)
+    }
+
+    func testAPlaceWithoutStaysHasNoLine() throws {
+        let place = makePlace()
+        addEntry(to: place)
+        let summary = PlaceSummary(place, now: noon)
+
+        XCTAssertNil(summary.lastVisitText(now: noon, locale: en, timeZone: utc))
+        XCTAssertNil(summary.detailLine(now: noon, locale: en, timeZone: utc, bundle: try bundle("en")))
+    }
+
     /// The card can be drawn between a delete and the save that follows it.
     func testAStayAndAnEntryBeingDeletedAreNotCounted() throws {
         let place = makePlace()
