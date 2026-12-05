@@ -12,6 +12,6 @@ final class CaptureGateTests: XCTestCase {
     func testTurningTrackingOnResumesAPauseAndEnablesWhenDisabled() {
         XCTAssertEqual(CaptureGate.fix(for: .paused), .resume)
         XCTAssertEqual(CaptureGate.fix(for: .disabled), .enable)
-        XCTAssertEqual(CaptureGate.fix(for: .active), .none)
+        XCTAssertEqual(CaptureGate.fix(for: .active), .notNeeded)
     }
 }

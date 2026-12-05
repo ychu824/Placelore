@@ -12,9 +12,7 @@ struct ClusterPlacesSheet: View {
                     onSelect(ranking.place)
                 } label: {
                     HStack(spacing: 12) {
-                        Text(ranking.place.emoji)
-                            .font(.title3)
-                            .frame(width: 28)
+                        PlaceGlyph(place: ranking.place)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(ranking.place.displayName)
@@ -22,7 +20,7 @@ struct ClusterPlacesSheet: View {
                                 .foregroundStyle(.primary)
                             Text("\(ranking.totalVisits) visits")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.theme(.textSecondary))
                         }
 
                         Spacer()
@@ -32,7 +30,9 @@ struct ClusterPlacesSheet: View {
                             .foregroundStyle(.tertiary)
                     }
                 }
+                .themeListRow()
             }
+            .themeListGround()
             .navigationTitle(Text("\(rankings.count) places"))
             .navigationBarTitleDisplayMode(.inline)
         }

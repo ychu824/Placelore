@@ -6,7 +6,7 @@ struct JournalView: View {
 
     var body: some View {
         VStack(spacing: Theme.Spacing.cardGap) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 statusLine
                 Picker("View", selection: $mode) {
                     ForEach(JournalMode.allCases, id: \.self) { mode in
@@ -53,7 +53,7 @@ struct JournalView: View {
                 .foregroundStyle(.theme(.textSecondary))
             let chip = TrackingChip { showTrackingSheet = true }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
+                HStack(spacing: Theme.Spacing.cardGap) {
                     date
                     Spacer(minLength: 0)
                     chip

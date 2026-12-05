@@ -136,7 +136,7 @@ struct PhotoThumbnailView: View {
                         .fill(Color(.systemGray5))
                         .overlay {
                             Image(systemName: "photo")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.theme(.textSecondary))
                         }
                 }
             }

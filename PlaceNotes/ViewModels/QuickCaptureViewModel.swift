@@ -74,7 +74,7 @@ final class QuickCaptureViewModel: ObservableObject {
     // MARK: - Flow
 
     func beginCapture() {
-        guard state == .idle else { return }
+        guard canBeginCapture else { return }
         state = .acquiringLocation
         showCamera = true
         pendingLiveFix = nil
@@ -89,7 +89,7 @@ final class QuickCaptureViewModel: ObservableObject {
     }
 
     func beginCaptureForKnownPlace(_ place: Place, visit: Visit) {
-        guard state == .idle else { return }
+        guard canBeginCapture else { return }
         pendingKnownPlace = (place.persistentModelID, visit.persistentModelID)
         state = .acquiringLocation
         showCamera = true
@@ -109,6 +109,20 @@ final class QuickCaptureViewModel: ObservableObject {
             }
             await self.continueAfterPhoto(photoAssetId: filename, exifLocation: exifLocation)
         }
+    }
+
+    /// A finished capture only has its toast left on screen, so the next one
+    /// may start over it.
+    var canBeginCapture: Bool {
+        switch state {
+        case .idle, .done: return true
+        default: return false
+        }
+    }
+
+    func dismissToast(_ payload: ToastPayload) {
+        guard state == .done(payload) else { return }
+        state = .idle
     }
 
     func cancelCapture() {

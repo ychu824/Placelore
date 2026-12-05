@@ -32,6 +32,9 @@ struct TrajectoryTimelineStrip: View {
             .padding(.vertical, 6)
         }
         .frame(height: 88)
+        // The strip is a fixed-height overlay on the map; past this size a
+        // card can no longer hold a time on one line.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .shadow(color: .black.opacity(0.1), radius: 4, y: 2)
@@ -61,9 +64,13 @@ private struct TimelineCard: View {
                 Text(arrivalString)
                     .font(.caption.bold())
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text(row.visit.effectiveDurationString(cappedAt: row.nextArrival))
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.theme(.textSecondary))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .frame(width: 84, height: 76)
             .contentShape(Rectangle())

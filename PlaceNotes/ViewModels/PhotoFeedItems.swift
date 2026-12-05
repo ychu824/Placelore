@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-struct HomePhotoItem: Identifiable, Equatable {
+struct PhotoFeedItem: Identifiable, Equatable {
     let id: String
     let filename: String
     let entryID: PersistentIdentifier
@@ -9,14 +9,14 @@ struct HomePhotoItem: Identifiable, Equatable {
     let date: Date
 }
 
-enum HomePhotoFeed {
+enum PhotoFeedItems {
     /// Flattens a list of `JournalEntry` into per-photo items, preserving the
     /// input order of entries and the order of `photoAssetIdentifiers` within
     /// each entry. Entries with no photos are skipped.
-    static func flatten(_ entries: [JournalEntry]) -> [HomePhotoItem] {
-        entries.flatMap { entry -> [HomePhotoItem] in
+    static func flatten(_ entries: [JournalEntry]) -> [PhotoFeedItem] {
+        entries.flatMap { entry -> [PhotoFeedItem] in
             entry.photoAssetIdentifiers.map { filename in
-                HomePhotoItem(
+                PhotoFeedItem(
                     id: filename,
                     filename: filename,
                     entryID: entry.persistentModelID,

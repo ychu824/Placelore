@@ -9,7 +9,7 @@ enum CaptureGate {
     enum TrackingFix: Equatable {
         case resume
         case enable
-        case none
+        case notNeeded
     }
 
     static func decision(for status: TrackingStatus) -> Decision {
@@ -20,7 +20,7 @@ enum CaptureGate {
         switch status {
         case .paused: return .resume
         case .disabled: return .enable
-        case .active: return .none
+        case .active: return .notNeeded
         }
     }
 }

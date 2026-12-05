@@ -56,7 +56,7 @@ struct ReportHeaderView: View {
             Text(report.month)
                 .font(.title2.bold())
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.cardGap), GridItem(.flexible(), spacing: Theme.Spacing.cardGap)], spacing: 12) {
                 StatCard(title: "Total Visits", value: "\(report.totalVisits)", icon: "mappin")
                 StatCard(title: "Total Time", value: DurationText.short(minutes: report.totalTrackedMinutes), icon: "clock")
                 StatCard(title: "Places visited", value: "\(report.placesVisited)", icon: "mappin.and.ellipse")
@@ -80,7 +80,7 @@ struct StatCard: View {
                 .font(.themeNumeral(.title3))
             Text(title)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
@@ -109,7 +109,7 @@ struct TimeOfDayChartView: View {
             }
             .frame(height: 180)
         }
-        .padding(16)
+        .padding(Theme.Spacing.cardPadding)
         .themeCard(radius: Theme.Radius.tile)
     }
 }
@@ -130,7 +130,7 @@ struct TopPlacesSection: View {
                         HStack(spacing: 12) {
                             Text("#\(index + 1)")
                                 .font(.caption.bold())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.theme(.textSecondary))
                                 .frame(width: 24, alignment: .leading)
 
                             Text(ranking.place.displayName)
@@ -142,7 +142,7 @@ struct TopPlacesSection: View {
 
                             Text("\(ranking.qualifiedStays) stays")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.theme(.textSecondary))
 
                             Text(DurationText.short(minutes: ranking.totalMinutes))
                                 .font(.themeNumeral(.caption, weight: .bold))
@@ -163,7 +163,7 @@ struct TopPlacesSection: View {
                 }
             }
         }
-        .padding(16)
+        .padding(Theme.Spacing.cardPadding)
         .themeCard(radius: Theme.Radius.tile)
     }
 }

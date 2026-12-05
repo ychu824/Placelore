@@ -86,7 +86,7 @@ struct PlacesList: View {
                         .themeListRow()
                 }
                 .listStyle(.insetGrouped)
-                .contentMargins(.top, 8, for: .scrollContent)
+                .contentMargins(.top, Theme.Spacing.small, for: .scrollContent)
                 .themeListGround()
             }
         }
@@ -95,7 +95,7 @@ struct PlacesList: View {
 
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.Spacing.small) {
                 FilterChip(
                     title: "Category",
                     selection: $filters.category,
@@ -123,8 +123,8 @@ struct PlacesList: View {
                     .foregroundStyle(.red)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Theme.Spacing.cardPadding)
+            .padding(.vertical, Theme.Spacing.small)
         }
         .background(.theme(.background))
     }
@@ -181,16 +181,7 @@ private struct SearchPlaceRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if place.customEmoji != nil {
-                Text(place.emoji)
-                    .font(.title3)
-                    .frame(width: 28)
-            } else {
-                Image(systemName: PlaceCategorizer.icon(for: place.category))
-                    .font(.title3)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 28)
-            }
+            PlaceGlyph(place: place)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(place.displayName)
@@ -206,20 +197,20 @@ private struct SearchPlaceRow: View {
                     if let category = place.category, !category.isEmpty {
                         Text(PlaceCategorizer.localizedLabel(for: category))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
                     if let city = place.city, let state = place.state {
                         Text("\(city), \(state)")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     } else if let city = place.city {
                         Text(city)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     } else if let state = place.state {
                         Text(state)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
                 }
             }
@@ -232,7 +223,7 @@ private struct SearchPlaceRow: View {
                     .foregroundStyle(Color.accentColor)
                 Text(DurationText.short(minutes: place.totalQualifiedMinutes(minMinutes: minStayMinutes)))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.theme(.textSecondary))
             }
         }
         .padding(.vertical, 2)

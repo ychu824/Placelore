@@ -34,7 +34,7 @@ struct PolaroidThumbnailView: View {
 
             Text(placeName)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.horizontal, 4)

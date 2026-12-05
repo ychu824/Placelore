@@ -128,6 +128,7 @@ struct DayTrajectoryView: View {
         }
         .navigationTitle(navTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .hidesTabBarScrim()
         .sheet(item: $selectedPlace) { place in
             PlaceDetailSheet(place: place)
                 .presentationDetents([.medium])

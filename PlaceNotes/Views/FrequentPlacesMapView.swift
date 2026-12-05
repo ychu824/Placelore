@@ -94,6 +94,7 @@ struct FrequentPlacesMapView: View {
             .padding(.trailing, 16)
             .padding(.bottom, 24)
         }
+        .hidesTabBarScrim()
         .sheet(item: $selectedPlace) { place in
             PlaceDetailSheet(place: place) {
                 selectedPlace = nil
@@ -351,10 +352,12 @@ struct PlaceAnnotationView: View {
     let ranking: PlaceRanking
     let pulsesWhenHot: Bool
 
+    @ScaledMetric(relativeTo: .subheadline) private var emojiSize: CGFloat = 18
+
     var body: some View {
         HStack(spacing: 6) {
             Text(ranking.place.emoji)
-                .font(.system(size: 18))
+                .font(.system(size: emojiSize))
 
             if ranking.totalVisits > 0 {
                 Circle()
@@ -377,6 +380,8 @@ struct ClusterAnnotationView: View {
     let cluster: ClusterItem
     let pulsesWhenHot: Bool
 
+    @ScaledMetric(relativeTo: .subheadline) private var emojiSize: CGFloat = 18
+
     private var topEmojis: String {
         cluster.leadingRankings.map { $0.place.emoji }.joined()
     }
@@ -390,7 +395,7 @@ struct ClusterAnnotationView: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(topEmojis)
-                .font(.system(size: 18))
+                .font(.system(size: emojiSize))
                 .tracking(-2)
 
             if cluster.totalVisits > 0 {
@@ -445,7 +450,7 @@ struct PlaceDetailSheet: View {
                     if let category = place.category {
                         Text(PlaceCategorizer.localizedLabel(for: category))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
                 }
             }
@@ -502,6 +507,8 @@ struct PlaceDetailSheet: View {
             .controlSize(.large)
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .presentationBackground(Color.theme(.background))
         .sheet(isPresented: $showCategoryPicker) {
             CategoryPickerSheet(place: place)
                 .presentationDetents([.medium, .large])
@@ -578,7 +585,7 @@ struct CategoryPickerSheet: View {
                         Spacer()
                         Text("Current")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
                     .padding()
                     .themeCard(radius: Theme.Radius.tile)
@@ -586,7 +593,7 @@ struct CategoryPickerSheet: View {
                     // Built-in categories
                     Text("Built-in Categories")
                         .font(.subheadline.bold())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
 
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(PlaceCategorizer.categoryMap, id: \.label) { entry in
@@ -621,7 +628,7 @@ struct CategoryPickerSheet: View {
                     if !customCategories.isEmpty {
                         Text("Your Categories")
                             .font(.subheadline.bold())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
 
                         LazyVGrid(columns: columns, spacing: 12) {
                             ForEach(customCategories) { entry in
@@ -656,7 +663,7 @@ struct CategoryPickerSheet: View {
                     // Create new custom category
                     Text("New Custom Category")
                         .font(.subheadline.bold())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
 
                     if showCustomCategory {
                         VStack(spacing: 12) {
@@ -664,7 +671,7 @@ struct CategoryPickerSheet: View {
                                 EmojiTextField(text: $customEmoji, placeholder: String(localized: "Tap"))
                                     .frame(width: 56, height: 44)
                                     .background(.theme(.fill))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
 
                                 TextField("Category name", text: $customName)
                                     .textFieldStyle(.roundedBorder)
@@ -708,6 +715,7 @@ struct CategoryPickerSheet: View {
                 }
                 .padding()
             }
+            .background(.theme(.background))
             .navigationTitle("Change Category")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -106,7 +106,7 @@ struct SettingsView: View {
                         Text("App Icon")
                         Spacer()
                         Text(AppIconManager.currentOption.displayName)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
                 }
             } header: {

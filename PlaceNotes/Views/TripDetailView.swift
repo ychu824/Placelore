@@ -51,7 +51,7 @@ struct TripDetailView: View {
                     Label("\(trip.photoCount) photos", systemImage: "photo")
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
 
                 ForEach(visitsByDay, id: \.date) { day in
                     VStack(alignment: .leading, spacing: 8) {

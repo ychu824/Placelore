@@ -1,8 +1,8 @@
 import SwiftUI
 import SwiftData
 
-struct HomePhotoViewer: View {
-    let item: HomePhotoItem
+struct PhotoFeedViewer: View {
+    let item: PhotoFeedItem
     @Binding var pendingPlaceID: PersistentIdentifier?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext

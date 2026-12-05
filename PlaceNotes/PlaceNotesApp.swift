@@ -94,7 +94,7 @@ struct PlaceNotesApp: App {
                 switch fix {
                 case .resume: trackingViewModel.resume()
                 case .enable: trackingViewModel.enable()
-                case .none: break
+                case .notNeeded: break
                 }
             },
             isLocationDenied: { trackingManager.isPermissionDenied },

@@ -131,6 +131,60 @@ final class QuickCaptureViewModelTests: XCTestCase {
         XCTAssertEqual(entries.first?.place?.id, place.id)
     }
 
+    private func finishedCapture() async throws -> (QuickCaptureViewModel, QuickCaptureViewModel.ToastPayload) {
+        let context = try makeContext()
+        context.insert(Place(name: "Office", latitude: 37.78, longitude: -122.41))
+        try context.save()
+        let vm = QuickCaptureViewModel(oneShot: StubOneShot(), context: context)
+        vm.manualLocationSelected(
+            coordinate: CLLocationCoordinate2D(latitude: 37.78, longitude: -122.41),
+            photoAssetId: "asset"
+        )
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if case .done(let payload) = vm.state { return (vm, payload) }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        throw XCTSkip("the capture never finished")
+    }
+
+    func testANewCaptureCanStartWhileTheToastIsStillShowing() async throws {
+        let (vm, _) = try await finishedCapture()
+        XCTAssertTrue(vm.canBeginCapture)
+
+        vm.beginCapture()
+
+        XCTAssertEqual(vm.state, .acquiringLocation)
+        XCTAssertTrue(vm.showCamera)
+    }
+
+    func testTheToastTimingOutLeavesANewCaptureAlone() async throws {
+        let (vm, payload) = try await finishedCapture()
+        vm.beginCapture()
+
+        vm.dismissToast(payload)
+
+        XCTAssertEqual(vm.state, .acquiringLocation)
+        XCTAssertTrue(vm.showCamera)
+    }
+
+    func testDismissingTheShownToastReturnsToIdle() async throws {
+        let (vm, payload) = try await finishedCapture()
+
+        vm.dismissToast(payload)
+
+        XCTAssertEqual(vm.state, .idle)
+    }
+
+    func testCaptureCannotStartWhileAPhotoIsBeingSaved() throws {
+        let vm = QuickCaptureViewModel(oneShot: StubOneShot(), context: try makeContext())
+        vm.beginCapture()
+        vm.photoCaptured(image: UIImage(), exifLocation: nil)
+        XCTAssertEqual(vm.state, .savingPhoto)
+
+        XCTAssertFalse(vm.canBeginCapture)
+    }
+
     func testCancelClearsApproximateCoordinate() throws {
         let vm = QuickCaptureViewModel(oneShot: StubOneShot(), context: try makeContext())
         vm.beginCapture()

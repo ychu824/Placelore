@@ -49,17 +49,17 @@ struct TrajectoryHeaderCard: View {
                 if isPathAvailable {
                     Text(distanceString)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                     Text("·")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                     Text(summaryString)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                 } else {
                     Text("Path data not available for this day")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
             }
             if isPathAvailable {

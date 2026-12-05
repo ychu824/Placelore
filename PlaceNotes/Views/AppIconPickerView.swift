@@ -44,7 +44,9 @@ struct AppIconPickerView: View {
                     Text("The Home Screen icon updates immediately after you choose.")
                 }
             }
+            .themeListRow()
         }
+        .themeListGround()
         .navigationTitle("App Icon")
         .navigationBarTitleDisplayMode(.inline)
     }

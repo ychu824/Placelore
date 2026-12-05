@@ -19,6 +19,7 @@ struct ManualPlacePickerView: View {
     var body: some View {
         NavigationStack {
             List {
+                Group {
                 if search.isEmpty, nearCoordinate != nil {
                     Section {
                         Button {
@@ -32,7 +33,7 @@ struct ManualPlacePickerView: View {
                 Section(sectionTitle) {
                     if filteredPlaces.isEmpty {
                         Text("No matching places")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     } else {
                         ForEach(filteredPlaces) { place in
                             Button {
@@ -42,14 +43,17 @@ struct ManualPlacePickerView: View {
                                 VStack(alignment: .leading) {
                                     Text(place.displayName)
                                     if let city = place.city {
-                                        Text(city).font(.caption).foregroundStyle(.secondary)
+                                        Text(city).font(.caption).foregroundStyle(.theme(.textSecondary))
                                     }
                                 }
                             }
                         }
                     }
                 }
+                }
+                .themeListRow()
             }
+            .themeListGround()
             .searchable(text: $search)
             .navigationTitle("Pick a place")
             .toolbar {

@@ -170,16 +170,7 @@ struct PlaceRankingRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if ranking.place.customEmoji != nil {
-                Text(ranking.place.emoji)
-                    .font(.title3)
-                    .frame(width: 28)
-            } else {
-                Image(systemName: PlaceCategorizer.icon(for: ranking.place.category))
-                    .font(.title3)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 28)
-            }
+            PlaceGlyph(place: ranking.place)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(ranking.place.displayName)
@@ -194,7 +185,7 @@ struct PlaceRankingRow: View {
                 if let category = ranking.place.category, !category.isEmpty {
                     Text(PlaceCategorizer.localizedLabel(for: category))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
             }
 
@@ -206,7 +197,7 @@ struct PlaceRankingRow: View {
                     .foregroundStyle(Color.accentColor)
                 Text(DurationText.short(minutes: ranking.totalMinutes))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.theme(.textSecondary))
                 HeatChip(intensity: FlameIntensity(visitCount: ranking.qualifiedStays))
             }
         }

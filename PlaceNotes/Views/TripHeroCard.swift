@@ -50,7 +50,7 @@ struct TripHeroCard: View {
                 Spacer()
                 Text(dateRangeString)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.theme(.textSecondary))
             }
 
             HStack(spacing: 12) {
@@ -60,7 +60,7 @@ struct TripHeroCard: View {
                     .foregroundStyle(.tertiary)
                 Text(distanceString)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.theme(.textSecondary))
             }
 
             FlowLayout(spacing: 6) {
@@ -80,7 +80,7 @@ struct TripHeroCard: View {
                 Label("\(trip.photoCount) photos", systemImage: "photo")
             }
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.theme(.textSecondary))
         }
         .padding(Theme.Spacing.cardPadding)
         .themeCard()

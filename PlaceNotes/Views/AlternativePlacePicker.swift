@@ -18,12 +18,11 @@ struct AlternativePlacePicker: View {
         let alternatives = visit.alternativePlaces
         NavigationStack {
             List {
+                Group {
                 if let place = visit.place {
                     Section("We recorded") {
                         HStack {
-                            Image(systemName: PlaceCategorizer.icon(for: place.category))
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 28)
+                            PlaceGlyph(place: place)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(place.displayName)
                                     .font(.body.weight(.medium))
@@ -31,7 +30,7 @@ struct AlternativePlacePicker: View {
                                 if let category = place.category {
                                     Text(PlaceCategorizer.localizedLabel(for: category))
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(.theme(.textSecondary))
                                 }
                             }
                             Spacer()
@@ -56,9 +55,7 @@ struct AlternativePlacePicker: View {
                                 showConfirmation = true
                             } label: {
                                 HStack {
-                                    Image(systemName: PlaceCategorizer.icon(for: candidate.category))
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 28)
+                                    PlaceGlyph(category: candidate.category, tint: .textSecondary)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(candidate.name)
                                             .font(.body.weight(.medium))
@@ -67,7 +64,7 @@ struct AlternativePlacePicker: View {
                                             if let category = candidate.category {
                                                 Text(PlaceCategorizer.localizedLabel(for: category))
                                                     .font(.caption)
-                                                    .foregroundStyle(.secondary)
+                                                    .foregroundStyle(.theme(.textSecondary))
                                             }
                                             Text("\(Int(candidate.distanceMeters))m away")
                                                 .font(.caption)
@@ -95,7 +92,10 @@ struct AlternativePlacePicker: View {
                         Text("Your feedback is logged to measure how well place prediction is working.")
                     }
                 }
+                }
+                .themeListRow()
             }
+            .themeListGround()
             .navigationTitle(settings.predictionFeedbackEnabled ? "How did we do?" : "Change Place")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

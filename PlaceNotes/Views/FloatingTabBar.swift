@@ -3,12 +3,22 @@ import SwiftUI
 struct FloatingTabBar: View {
     static let height: CGFloat = 64
 
+    /// Without a home indicator the bar would sit on the screen edge.
+    static func lift(homeIndicator: CGFloat) -> CGFloat {
+        homeIndicator > 0 ? 0 : 8
+    }
+
+    static func contentInset(homeIndicator: CGFloat) -> CGFloat {
+        height + Theme.Spacing.small + lift(homeIndicator: homeIndicator)
+    }
+
     let selection: AppTab
+    let canCapture: Bool
     let onTap: (AppTab) -> Void
     let onCapture: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.Spacing.cardGap) {
             HStack(spacing: 0) {
                 ForEach(AppTab.allCases, id: \.self) { tab in
                     TabBarItem(tab: tab, isSelected: tab == selection) {
@@ -28,7 +38,13 @@ struct FloatingTabBar: View {
 
             captureButton
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.Spacing.screenMargin)
+        // A tap that misses a button by a few points must not open the row
+        // scrolling underneath.
+        .background {
+            TouchAbsorber()
+                .accessibilityHidden(true)
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
@@ -42,26 +58,20 @@ struct FloatingTabBar: View {
                 .shadow(color: .theme(.cardShadow), radius: 12, x: 0, y: 4)
         }
         .buttonStyle(.plain)
+        .disabled(!canCapture)
+        .opacity(canCapture ? 1 : 0.5)
         .accessibilityLabel("Capture photo")
     }
 }
 
-/// Softens whatever scrolls behind the floating bar, so rows do not show
-/// through the gaps around it.
-struct TabBarScrim: View {
-    var body: some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .mask {
-                LinearGradient(
-                    stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.5)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+/// A plain view ends hit-testing where it is; a SwiftUI gesture on a clear
+/// shape is not reported to UIKit the same way on every iOS version.
+private struct TouchAbsorber: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        UIView()
     }
+
+    func updateUIView(_ view: UIView, context: Context) {}
 }
 
 private struct TabBarItem: View {

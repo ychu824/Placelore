@@ -11,5 +11,6 @@ enum Theme {
         static let screenMargin: CGFloat = 20
         static let cardPadding: CGFloat = 16
         static let cardGap: CGFloat = 12
+        static let small: CGFloat = 8
     }
 }

@@ -20,13 +20,13 @@ struct JournalPhotoFeed: View {
     }
     @State private var pull = PullTracker()
 
-    @State private var selectedPhotoItem: HomePhotoItem?
+    @State private var selectedPhotoItem: PhotoFeedItem?
     @State private var pendingPlaceID: PersistentIdentifier?
 
     private static let pullThreshold: CGFloat = 120
     private static let scrollSpaceName = "journal-photo-scroll"
 
-    private var items: [HomePhotoItem] { HomePhotoFeed.flatten(allEntries) }
+    private var items: [PhotoFeedItem] { PhotoFeedItems.flatten(allEntries) }
 
     var body: some View {
         ScrollView {
@@ -39,9 +39,9 @@ struct JournalPhotoFeed: View {
             .frame(height: 0)
 
             if items.isEmpty {
-                HomeEmptyState().frame(minHeight: 360)
+                PhotoFeedEmptyState().frame(minHeight: 360)
             } else {
-                HomePhotoGrid(items: items, now: Date()) { item in
+                PhotoFeedGrid(items: items, now: Date()) { item in
                     selectedPhotoItem = item
                 }
                 .padding(.horizontal, 4)
@@ -52,7 +52,7 @@ struct JournalPhotoFeed: View {
             handleScrollOffset(max(0, newOffset))
         }
         .fullScreenCover(item: $selectedPhotoItem) { item in
-            HomePhotoViewer(item: item, pendingPlaceID: $pendingPlaceID)
+            PhotoFeedViewer(item: item, pendingPlaceID: $pendingPlaceID)
         }
         .navigationDestination(item: $pendingPlaceID) { placeID in
             if let place = modelContext.model(for: placeID) as? Place {

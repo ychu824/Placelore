@@ -27,6 +27,8 @@ enum ThemeNumeral {
         }
     }
 
+    static let installed = FontAvailabilityCache { UIFont(name: $0, size: 12) != nil }
+
     static func font(_ style: Font.TextStyle, weight: Weight, isAvailable: (String) -> Bool) -> Font {
         let name = postScriptName(weight)
         guard isAvailable(name) else {
@@ -36,8 +38,31 @@ enum ThemeNumeral {
     }
 }
 
+/// Asking UIKit whether a font is installed walks the font registry, and the
+/// numeral font is requested on every render of every row that shows one.
+final class FontAvailabilityCache: @unchecked Sendable {
+    private let probe: (String) -> Bool
+    private let lock = NSLock()
+    private var known: [String: Bool] = [:]
+
+    init(probe: @escaping (String) -> Bool) {
+        self.probe = probe
+    }
+
+    func isAvailable(_ name: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if let answer = known[name] {
+            return answer
+        }
+        let answer = probe(name)
+        known[name] = answer
+        return answer
+    }
+}
+
 extension Font {
     static func themeNumeral(_ style: Font.TextStyle, weight: ThemeNumeral.Weight = .bold) -> Font {
-        ThemeNumeral.font(style, weight: weight) { UIFont(name: $0, size: 12) != nil }
+        ThemeNumeral.font(style, weight: weight, isAvailable: ThemeNumeral.installed.isAvailable)
     }
 }

@@ -29,7 +29,7 @@ struct PlaceStatsCharts: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
             content()
                 .frame(height: 140)
         }

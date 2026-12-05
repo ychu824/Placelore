@@ -8,6 +8,9 @@ struct LogbookVisitRow: View {
     var onMarkAccurate: (() -> Void)?
     var onOpenFeedback: (() -> Void)?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title3) private var glyphWidth = PlaceGlyph.baseWidth
+
     private var dateString: String {
         DateText.dayAndTime(visit.arrivalDate)
     }
@@ -24,62 +27,70 @@ struct LogbookVisitRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                if place.customEmoji != nil {
-                    Text(place.emoji)
-                        .font(.title3)
-                        .frame(width: 28)
-                } else {
-                    Image(systemName: PlaceCategorizer.icon(for: place.category))
-                        .font(.title3)
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 28)
-                }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(place.displayName)
-                            .font(.body.weight(.medium))
-                        if hasPhoto {
-                            Image(systemName: "camera.fill")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        if let category = place.category, !category.isEmpty {
-                            Text(PlaceCategorizer.localizedLabel(for: category))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        if let city = place.city {
-                            Text(city)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+            // Side by side, the time column leaves a large-text name a few
+            // characters per line and it breaks inside words.
+            if dynamicTypeSize.isAccessibilitySize {
+                HStack(alignment: .top, spacing: 12) {
+                    PlaceGlyph(place: place)
+                    VStack(alignment: .leading, spacing: 3) {
+                        nameAndPlace
+                        timeAndDuration(alignment: .leading)
                     }
                 }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(dateString)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(visit.effectiveDurationString(cappedAt: nextSameDayArrival))
-                        .font(.themeNumeral(.caption))
-                        .foregroundStyle(.theme(.accent))
-                    #if DEBUG
-                    ConfidenceBadge(confidence: visit.confidence, accuracy: visit.medianAccuracyMeters)
-                    #endif
+            } else {
+                HStack(spacing: 12) {
+                    PlaceGlyph(place: place)
+                    nameAndPlace
+                    Spacer()
+                    timeAndDuration(alignment: .trailing)
                 }
             }
 
             feedbackBar
-                .padding(.leading, 40)
+                .padding(.leading, glyphWidth + 12)
         }
         .padding(.vertical, 2)
+    }
+
+    private var nameAndPlace: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(place.displayName)
+                    .font(.body.weight(.medium))
+                if hasPhoto {
+                    Image(systemName: "camera.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.theme(.textSecondary))
+                }
+            }
+
+            HStack(spacing: 8) {
+                if let category = place.category, !category.isEmpty {
+                    Text(PlaceCategorizer.localizedLabel(for: category))
+                        .font(.caption)
+                        .foregroundStyle(.theme(.textSecondary))
+                }
+                if let city = place.city {
+                    Text(city)
+                        .font(.caption)
+                        .foregroundStyle(.theme(.textSecondary))
+                }
+            }
+        }
+    }
+
+    private func timeAndDuration(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 3) {
+            Text(dateString)
+                .font(.caption)
+                .foregroundStyle(.theme(.textSecondary))
+            Text(visit.effectiveDurationString(cappedAt: nextSameDayArrival))
+                .font(.themeNumeral(.caption))
+                .foregroundStyle(.theme(.accent))
+            #if DEBUG
+            ConfidenceBadge(confidence: visit.confidence, accuracy: visit.medianAccuracyMeters)
+            #endif
+        }
     }
 
     @ViewBuilder
@@ -126,7 +137,7 @@ struct LogbookVisitRow: View {
         case .corrected:
             Label("Corrected", systemImage: "arrow.triangle.swap")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
         case .wrong:
             Label("Marked wrong", systemImage: "exclamationmark.triangle")
                 .font(.caption2)

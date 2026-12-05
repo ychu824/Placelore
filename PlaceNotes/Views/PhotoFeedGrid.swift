@@ -1,16 +1,16 @@
 import SwiftUI
 
-struct HomePhotoGrid: View {
-    let items: [HomePhotoItem]
+struct PhotoFeedGrid: View {
+    let items: [PhotoFeedItem]
     let now: Date
-    let onTap: (HomePhotoItem) -> Void
+    let onTap: (PhotoFeedItem) -> Void
 
     private let spacing: CGFloat = 2
 
-    private var hero: HomePhotoItem? { items.first }
-    private var followers: [HomePhotoItem] { Array(items.dropFirst()) }
-    private var heroFollowersTopRow: [HomePhotoItem] { Array(followers.prefix(2)) }
-    private var rest: [HomePhotoItem] { Array(followers.dropFirst(2)) }
+    private var hero: PhotoFeedItem? { items.first }
+    private var followers: [PhotoFeedItem] { Array(items.dropFirst()) }
+    private var heroFollowersTopRow: [PhotoFeedItem] { Array(followers.prefix(2)) }
+    private var rest: [PhotoFeedItem] { Array(followers.dropFirst(2)) }
 
     private let columns = [
         GridItem(.flexible(), spacing: 2),
@@ -34,7 +34,7 @@ struct HomePhotoGrid: View {
     }
 
     @ViewBuilder
-    private func heroRow(hero: HomePhotoItem, followers: [HomePhotoItem]) -> some View {
+    private func heroRow(hero: PhotoFeedItem, followers: [PhotoFeedItem]) -> some View {
         GeometryReader { geo in
             let cellSize = (geo.size.width - spacing * 2) / 3
             HStack(alignment: .top, spacing: spacing) {
@@ -57,7 +57,7 @@ struct HomePhotoGrid: View {
     }
 
     @ViewBuilder
-    private func heroCell(_ item: HomePhotoItem, size: CGFloat) -> some View {
+    private func heroCell(_ item: PhotoFeedItem, size: CGFloat) -> some View {
         Button { onTap(item) } label: {
             PhotoThumbnailView(filename: item.filename)
                 .frame(width: size, height: size)
@@ -79,7 +79,7 @@ struct HomePhotoGrid: View {
     }
 
     @ViewBuilder
-    private func cell(_ item: HomePhotoItem) -> some View {
+    private func cell(_ item: PhotoFeedItem) -> some View {
         Button { onTap(item) } label: {
             PhotoThumbnailView(filename: item.filename)
                 .aspectRatio(1, contentMode: .fill)
@@ -89,7 +89,7 @@ struct HomePhotoGrid: View {
         .buttonStyle(.plain)
     }
 
-    private func isFromToday(_ item: HomePhotoItem) -> Bool {
+    private func isFromToday(_ item: PhotoFeedItem) -> Bool {
         Calendar.current.isDate(item.date, inSameDayAs: now)
     }
 }

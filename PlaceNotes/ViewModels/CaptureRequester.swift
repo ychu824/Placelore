@@ -42,7 +42,7 @@ final class CaptureRequester: ObservableObject {
 
     func turnOnTrackingAndCapture() async {
         let fix = CaptureGate.fix(for: trackingStatus())
-        if fix != .none {
+        if fix != .notNeeded {
             applyTrackingFix(fix)
             // The fix raises its own alert when location access is denied,
             // and the camera would cover it.

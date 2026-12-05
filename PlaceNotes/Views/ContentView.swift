@@ -2,11 +2,10 @@ import SwiftUI
 import SwiftData
 
 struct ContentView: View {
-    @EnvironmentObject var trackingViewModel: TrackingViewModel
-    @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var quickCapture: QuickCaptureViewModel
     @EnvironmentObject var capture: CaptureRequester
     @StateObject private var router = TabRouter()
+    @StateObject private var chrome = TabBarChrome()
 
     var body: some View {
         ZStack {
@@ -20,22 +19,28 @@ struct ContentView: View {
                 }
             }
         }
+        .environment(\.tabBarChrome, chrome)
         .overlay {
             GeometryReader { proxy in
                 let homeIndicator = proxy.safeAreaInsets.bottom
-                let lift: CGFloat = homeIndicator == 0 ? 8 : 0
-                FloatingTabBar(
-                    selection: router.selection,
-                    onTap: { router.tap($0) },
-                    onCapture: { Task { await capture.request() } }
-                )
-                .padding(.bottom, lift)
-                .background(alignment: .bottom) {
-                    TabBarScrim()
-                        .frame(height: FloatingTabBar.height + lift + 32 + homeIndicator)
-                        .offset(y: homeIndicator)
+                let lift = FloatingTabBar.lift(homeIndicator: homeIndicator)
+                VStack(spacing: Theme.Spacing.cardGap) {
+                    captureStatus
+                    FloatingTabBar(
+                        selection: router.selection,
+                        canCapture: quickCapture.canBeginCapture,
+                        onTap: { router.tap($0) },
+                        onCapture: { Task { await capture.request() } }
+                    )
+                    .background(alignment: .bottom) {
+                        TabBarScrim()
+                            .frame(height: FloatingTabBar.height + lift + 32 + homeIndicator)
+                            .offset(y: lift + homeIndicator)
+                            .opacity(chrome.showsScrim ? 1 : 0)
+                    }
                 }
-                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, lift)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
@@ -85,27 +90,8 @@ struct ContentView: View {
         } message: {
             if case let .error(msg) = quickCapture.state { Text(msg) }
         }
-        .overlay(alignment: .top) {
-            if quickCapture.isWorkingInBackground {
-                BackgroundWorkPill(state: quickCapture.state)
-                    .padding(.top, 4)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if case let .done(payload) = quickCapture.state {
-                QuickCaptureToast(
-                    payload: payload,
-                    onUndo: { quickCapture.undoNewVisit(payload) },
-                    onSplit: { quickCapture.splitFromMerge(payload) },
-                    onDismiss: { quickCapture.cancelCapture() }
-                )
-                .padding(.bottom, FloatingTabBar.height + 16)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: quickCapture.isWorkingInBackground)
         .animation(.easeInOut(duration: 0.2), value: quickCapture.state)
+        .animation(.easeInOut(duration: 0.2), value: chrome.showsScrim)
         .onOpenURL { url in handleDeepLink(url) }
         .alert("Camera access needed", isPresented: $capture.showCameraPermissionAlert) {
             Button("OK", role: .cancel) {}
@@ -116,13 +102,32 @@ struct ContentView: View {
             Button("Turn On Tracking") {
                 Task { await capture.turnOnTrackingAndCapture() }
             }
-            Button("Log Anyway", role: .cancel) {
+            Button("Log Anyway") {
                 Task { await capture.captureIgnoringTracking() }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Your location won't be tracked precisely. Turn tracking on for accurate place logging.")
         }
         .locationAccessAlert()
+    }
+
+    // Progress and result share the slot above the bar: at the top of the
+    // screen they sat on the navigation bar's buttons.
+    @ViewBuilder
+    private var captureStatus: some View {
+        if case let .done(payload) = quickCapture.state {
+            QuickCaptureToast(
+                payload: payload,
+                onUndo: { quickCapture.undoNewVisit(payload) },
+                onSplit: { quickCapture.splitFromMerge(payload) },
+                onDismiss: { quickCapture.dismissToast(payload) }
+            )
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if quickCapture.isWorkingInBackground {
+            BackgroundWorkPill(state: quickCapture.state)
+                .transition(.opacity)
+        }
     }
 
     private func handleDeepLink(_ url: URL) {
@@ -155,7 +160,7 @@ private struct BackgroundWorkPill: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Theme.Spacing.small) {
             ProgressView()
                 .controlSize(.small)
             Text(label)

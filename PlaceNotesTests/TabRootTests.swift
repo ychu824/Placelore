@@ -25,16 +25,26 @@ final class TabRootTests: XCTestCase {
 
     private struct Harness: View {
         @ObservedObject var probe: Probe
+        var rows = 0
 
         var body: some View {
             TabRoot(popRequest: probe.popRequest) {
-                Text("Root")
+                root
                     .navigationDestination(isPresented: $probe.isPushed) {
                         Pushed(probe: probe)
                             .onReturnToScreen { probe.returns += 1 }
                     }
             }
             .keptAlive(shown: probe.isShown)
+        }
+
+        @ViewBuilder
+        private var root: some View {
+            if rows > 0 {
+                List(0..<rows, id: \.self) { Text("Row \($0)") }
+            } else {
+                Text("Root")
+            }
         }
     }
 
@@ -46,10 +56,10 @@ final class TabRootTests: XCTestCase {
         try await super.tearDown()
     }
 
-    private func show(_ probe: Probe) async -> UINavigationController? {
+    private func show(_ probe: Probe, rows: Int = 0) async -> UINavigationController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         let window = scene.map(UIWindow.init(windowScene:)) ?? UIWindow(frame: UIScreen.main.bounds)
-        let host = UIHostingController(rootView: Harness(probe: probe))
+        let host = UIHostingController(rootView: Harness(probe: probe, rows: rows))
         window.rootViewController = host
         window.makeKeyAndVisible()
         self.window = window
@@ -77,6 +87,18 @@ final class TabRootTests: XCTestCase {
         return nil
     }
 
+    private static func scrollView(in view: UIView) -> UIScrollView? {
+        if let scrollView = view as? UIScrollView {
+            return scrollView
+        }
+        for subview in view.subviews {
+            if let scrollView = scrollView(in: subview) {
+                return scrollView
+            }
+        }
+        return nil
+    }
+
     private func wait(until condition: () -> Bool) async {
         for _ in 0..<200 where !condition() {
             try? await Task.sleep(for: .milliseconds(50))
@@ -86,7 +108,9 @@ final class TabRootTests: XCTestCase {
     func testEveryScreenInTheStackClearsTheFloatingBar() async throws {
         let shown = await show(Probe())
         let stack = try XCTUnwrap(shown)
-        XCTAssertEqual(stack.additionalSafeAreaInsets.bottom, FloatingTabBar.height + 8)
+        let homeIndicator = try XCTUnwrap(window).safeAreaInsets.bottom
+        await wait { stack.additionalSafeAreaInsets.bottom == FloatingTabBar.contentInset(homeIndicator: homeIndicator) }
+        XCTAssertEqual(stack.additionalSafeAreaInsets.bottom, FloatingTabBar.contentInset(homeIndicator: homeIndicator))
     }
 
     func testAPopRequestReturnsAPushedStackToItsRoot() async throws {
@@ -118,6 +142,28 @@ final class TabRootTests: XCTestCase {
 
         XCTAssertTrue(Self.isSettled(stack, count: 1))
         XCTAssertTrue(stack.topViewController === root)
+    }
+
+    func testAPopRequestAtTheRootScrollsItsListToTheTop() async throws {
+        let probe = Probe()
+        let shown = await show(probe, rows: 200)
+        let stack = try XCTUnwrap(shown)
+        var list: UIScrollView?
+        await wait {
+            list = Self.scrollView(in: stack.view)
+            return (list?.contentSize.height ?? 0) > 2_000
+        }
+        let scrollView = try XCTUnwrap(list)
+        let top = -scrollView.adjustedContentInset.top
+        scrollView.setContentOffset(CGPoint(x: 0, y: top + 900), animated: false)
+        scrollView.layoutIfNeeded()
+        XCTAssertEqual(scrollView.contentOffset.y, top + 900, accuracy: 1)
+
+        probe.popRequest += 1
+        await wait { abs(scrollView.contentOffset.y - (-scrollView.adjustedContentInset.top)) < 1 }
+
+        XCTAssertEqual(scrollView.contentOffset.y, -scrollView.adjustedContentInset.top, accuracy: 1)
+        XCTAssertTrue(Self.isSettled(stack, count: 1))
     }
 
     func testAPushedScreenReturnsWhenItsTabComesBack() async throws {

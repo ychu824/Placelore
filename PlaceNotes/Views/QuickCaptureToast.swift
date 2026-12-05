@@ -30,11 +30,13 @@ struct QuickCaptureToast: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .shadow(radius: 4, y: 2)
         .padding(.horizontal, 16)
-        .onAppear {
-            Task {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
-                onDismiss()
+        .task(id: payload) {
+            do {
+                try await Task.sleep(for: .seconds(4))
+            } catch {
+                return
             }
+            onDismiss()
         }
     }
 }

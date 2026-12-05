@@ -36,7 +36,7 @@ struct TrackingChipLabel: View {
                     Text(remainingText)
                         .font(.footnote)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
             }
         }
@@ -57,7 +57,7 @@ struct TrackingChipLabel: View {
         switch status {
         case .active: return .theme(.accent)
         case .paused: return .orange
-        case .disabled: return .secondary
+        case .disabled: return .theme(.textSecondary)
         }
     }
 }
@@ -97,7 +97,7 @@ struct TrackingSheet: View {
                 .controlSize(.large)
             } else {
                 VStack(spacing: 8) {
-                    Text("Pause for…").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Pause for…").font(.subheadline).foregroundStyle(.theme(.textSecondary))
                     HStack(spacing: 10) {
                         ForEach(PauseDuration.allCases, id: \.self) { duration in
                             Button(duration.label) {

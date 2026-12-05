@@ -33,7 +33,7 @@ struct CurrentlyAtCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("📍 You're at")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
 
             Text(place.displayName)
                 .font(.title2.weight(.bold))
@@ -42,7 +42,7 @@ struct CurrentlyAtCard: View {
 
             Text(metaLine(visit: visit, place: place, now: now))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
                 .padding(.bottom, 12)
 
             actionRow(visit: visit, place: place)

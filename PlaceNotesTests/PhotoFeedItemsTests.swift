@@ -2,7 +2,7 @@ import XCTest
 import SwiftData
 @testable import PlaceNotes
 
-final class HomePhotoFeedTests: XCTestCase {
+final class PhotoFeedItemsTests: XCTestCase {
 
     private var container: ModelContainer!
     private var context: ModelContext!
@@ -20,13 +20,13 @@ final class HomePhotoFeedTests: XCTestCase {
     }
 
     func testFlattenReturnsEmptyForEmptyInput() {
-        XCTAssertTrue(HomePhotoFeed.flatten([]).isEmpty)
+        XCTAssertTrue(PhotoFeedItems.flatten([]).isEmpty)
     }
 
     func testFlattenSkipsEntriesWithNoPhotos() {
         let entry = JournalEntry(title: "no photos", date: Date(), photoAssetIdentifiers: [])
         context.insert(entry)
-        XCTAssertTrue(HomePhotoFeed.flatten([entry]).isEmpty)
+        XCTAssertTrue(PhotoFeedItems.flatten([entry]).isEmpty)
     }
 
     func testFlattenEmitsOneItemPerFilename() {
@@ -38,7 +38,7 @@ final class HomePhotoFeedTests: XCTestCase {
         )
         context.insert(entry)
 
-        let items = HomePhotoFeed.flatten([entry])
+        let items = PhotoFeedItems.flatten([entry])
 
         XCTAssertEqual(items.count, 2)
         XCTAssertEqual(items[0].filename, "a.jpg")
@@ -57,7 +57,7 @@ final class HomePhotoFeedTests: XCTestCase {
         context.insert(newer)
         context.insert(older)
 
-        let items = HomePhotoFeed.flatten([newer, older])
+        let items = PhotoFeedItems.flatten([newer, older])
 
         XCTAssertEqual(items.map(\.filename), ["new.jpg", "old.jpg"])
     }
@@ -69,7 +69,7 @@ final class HomePhotoFeedTests: XCTestCase {
         context.insert(place)
         context.insert(entry)
 
-        let items = HomePhotoFeed.flatten([entry])
+        let items = PhotoFeedItems.flatten([entry])
 
         XCTAssertEqual(items.count, 1)
         XCTAssertEqual(items[0].placeID, place.persistentModelID)
@@ -79,7 +79,7 @@ final class HomePhotoFeedTests: XCTestCase {
         let entry = JournalEntry(date: Date(), photoAssetIdentifiers: ["x.jpg"])
         context.insert(entry)
 
-        let items = HomePhotoFeed.flatten([entry])
+        let items = PhotoFeedItems.flatten([entry])
 
         XCTAssertEqual(items[0].id, "x.jpg")
     }

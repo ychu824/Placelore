@@ -87,7 +87,7 @@ struct PlaceDetailView: View {
                 if let subtitle = visitsSinceSubtitle {
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
 
                 if place.nickname != nil {
@@ -100,12 +100,12 @@ struct PlaceDetailView: View {
                     if let category = place.category {
                         Text(PlaceCategorizer.localizedLabel(for: category))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
                     if let city = place.city {
                         Text(city)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.theme(.textSecondary))
                     }
                 }
             }
@@ -137,7 +137,7 @@ struct PlaceDetailView: View {
                 .font(.themeNumeral(.title3))
             Text(label)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.theme(.textSecondary))
         }
     }
 
@@ -151,7 +151,7 @@ struct PlaceDetailView: View {
                 Spacer()
                 Text("\(allPhotoFilenames.count)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.theme(.textSecondary))
             }
 
             PhotoGridView(
@@ -184,7 +184,7 @@ struct PlaceDetailView: View {
                         .foregroundStyle(.tertiary)
                     Text("No journal entries yet")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                     Text("Tap + to write about this place")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
@@ -267,7 +267,7 @@ struct JournalEntryCard: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.theme(.textSecondary))
                 }
             }
         }
