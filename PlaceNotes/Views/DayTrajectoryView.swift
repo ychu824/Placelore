@@ -133,7 +133,10 @@ struct DayTrajectoryView: View {
                 .presentationDetents([.medium])
         }
         .task(id: day) {
-            await load()
+            load()
+        }
+        .onReturnToScreen {
+            refreshAfterReturn()
         }
         .onChange(of: showAllSamples) { _, _ in
             rebuildTrajectory()
@@ -173,7 +176,23 @@ struct DayTrajectoryView: View {
         }
     }
 
-    private func load() async {
+    private func load() {
+        reloadData()
+        selectedVisit = nil
+        cameraPosition = initialCamera(segments: segments, places: dayPlaces)
+    }
+
+    /// Keeps the camera where the user left it, unless the day had nothing
+    /// to frame before.
+    private func refreshAfterReturn() {
+        let wasEmpty = segments.isEmpty && dayPlaces.isEmpty
+        reloadData()
+        if wasEmpty {
+            cameraPosition = initialCamera(segments: segments, places: dayPlaces)
+        }
+    }
+
+    private func reloadData() {
         let range = dayRange
         let dayStart = range.start
         let dayEnd = range.end
@@ -205,9 +224,7 @@ struct DayTrajectoryView: View {
         self.rawSamples = samples
         self.dayPlaces = placesToday
         self.dayVisits = visitsToday
-        self.selectedVisit = nil
         rebuildTrajectory()
-        self.cameraPosition = initialCamera(segments: segments, places: placesToday)
     }
 
     private func rebuildTrajectory() {

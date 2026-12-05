@@ -254,9 +254,7 @@ struct SettingsView: View {
                 }
                 Button(role: .destructive) {
                     DebugSeed.clearAllData(in: modelContext)
-                    refreshJournalPhotoCount()
-                    refreshRawSampleCount()
-                    refreshDataCounts()
+                    refreshCounts()
                 } label: {
                     Text("Clear All Data (Debug)")
                 }
@@ -270,6 +268,7 @@ struct SettingsView: View {
         }
         .themeListGround()
         .navigationTitle("Settings")
+        .onReturnToScreen { refreshCounts() }
         .alert("Delete All Data?", isPresented: $showClearDataConfirmation) {
             Button("Delete All", role: .destructive) {
                 clearAllData()
@@ -349,6 +348,12 @@ struct SettingsView: View {
     }
     #endif
 
+    private func refreshCounts() {
+        refreshJournalPhotoCount()
+        refreshRawSampleCount()
+        refreshDataCounts()
+    }
+
     private func refreshRawSampleCount() {
         rawSampleCount = (try? modelContext.fetchCount(FetchDescriptor<RawLocationSample>())) ?? 0
     }
@@ -414,9 +419,7 @@ struct SettingsView: View {
         try? modelContext.delete(model: RawLocationSample.self)
         try? modelContext.save()
         PhotoStorage.deleteAll()
-        refreshJournalPhotoCount()
-        refreshRawSampleCount()
-        refreshDataCounts()
+        refreshCounts()
     }
 
     private func refreshStorageSize() {

@@ -8,6 +8,19 @@ final class TabRootTests: XCTestCase {
     private final class Probe: ObservableObject {
         @Published var popRequest = 0
         @Published var isPushed = false
+        @Published var isShown = true
+        var pushedOnScreen: Bool?
+        var returns = 0
+    }
+
+    private struct Pushed: View {
+        @Environment(\.isOnScreen) private var isOnScreen
+        let probe: Probe
+
+        var body: some View {
+            let _ = probe.pushedOnScreen = isOnScreen
+            Text("Pushed")
+        }
     }
 
     private struct Harness: View {
@@ -17,9 +30,11 @@ final class TabRootTests: XCTestCase {
             TabRoot(popRequest: probe.popRequest) {
                 Text("Root")
                     .navigationDestination(isPresented: $probe.isPushed) {
-                        Text("Pushed")
+                        Pushed(probe: probe)
+                            .onReturnToScreen { probe.returns += 1 }
                     }
             }
+            .keptAlive(shown: probe.isShown)
         }
     }
 
@@ -103,5 +118,25 @@ final class TabRootTests: XCTestCase {
 
         XCTAssertTrue(Self.isSettled(stack, count: 1))
         XCTAssertTrue(stack.topViewController === root)
+    }
+
+    func testAPushedScreenReturnsWhenItsTabComesBack() async throws {
+        let probe = Probe()
+        let shown = await show(probe)
+        let stack = try XCTUnwrap(shown)
+
+        probe.isPushed = true
+        await wait { Self.isSettled(stack, count: 2) && probe.pushedOnScreen == true }
+        XCTAssertEqual(probe.pushedOnScreen, true, "the push never finished")
+
+        probe.isShown = false
+        await wait { probe.pushedOnScreen == false }
+        XCTAssertEqual(probe.pushedOnScreen, false, "a pushed screen has to learn its tab went behind another")
+        XCTAssertEqual(probe.returns, 0, "leaving is not a return")
+
+        probe.isShown = true
+        await wait { probe.returns == 1 }
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(probe.returns, 1)
     }
 }

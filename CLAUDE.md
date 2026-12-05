@@ -227,6 +227,15 @@ let stale = (try? modelContext.fetch(descriptor)) ?? []
 - Use `.task { }` modifier for async work tied to a view's lifetime — it cancels automatically on disappear.
 - Break large `body` computations into private `@ViewBuilder` computed properties or sub-views, not helper methods returning `some View`.
 
+#### Kept-alive tabs
+
+The three tabs, and the List/Map modes inside Places, are kept alive once visited: leaving one only makes it invisible (`keptAlive(shown:)` in `Views/KeptAlive.swift`). A screen that is behind another tab never re-appears, and that includes screens pushed inside the tab.
+
+- `.onAppear` and `.task` run once. They do **not** run again when the user comes back to the tab. A screen that loads data there must load it again in `.onReturnToScreen { }`.
+- Data read through `@Query`, or straight from a model while rendering, stays live and needs nothing.
+- A hidden screen keeps rendering. Stop repeating animations and timers while `@Environment(\.isOnScreen)` is false.
+- On return, refresh the data and leave the scroll position, map camera and selection where the user left them.
+
 ### Memory & Performance
 
 - Invalidate `Timer` instances in `deinit` or `stopMonitoring` — orphaned timers hold strong references.
