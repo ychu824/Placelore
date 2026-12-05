@@ -133,7 +133,7 @@ struct CurrentlyAtCard: View {
                     .font(.title2.weight(.bold))
                     .foregroundStyle(.theme(.textPrimary))
                     .multilineTextAlignment(.leading)
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
                 DisclosureChevron()
                 Spacer(minLength: 0)
             }
@@ -162,6 +162,8 @@ struct CurrentlyAtCard: View {
 }
 
 private struct CurrentlyAtAction: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let title: LocalizedStringKey
     let systemImage: String
     let action: () -> Void
@@ -171,8 +173,10 @@ private struct CurrentlyAtAction: View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
                 .font(.subheadline.weight(.medium))
-                .lineLimit(1)
+                .multilineTextAlignment(.leading)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.75)
+                .padding(.vertical, 6)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(.theme(.accent))
