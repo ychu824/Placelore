@@ -36,6 +36,12 @@ final class CaptureRequester: ObservableObject {
         }
     }
 
+    /// A capture at a place the caller already knows. There is a stay to
+    /// attach the photo to, so tracking is not in question; the camera is.
+    func request(beginning capture: @escaping @MainActor () -> Void) async {
+        await openCamera(then: capture)
+    }
+
     func captureIgnoringTracking() async {
         await openCamera()
     }
@@ -51,12 +57,12 @@ final class CaptureRequester: ObservableObject {
         await openCamera()
     }
 
-    private func openCamera() async {
+    private func openCamera(then capture: (@MainActor () -> Void)? = nil) async {
         guard !isRequesting else { return }
         isRequesting = true
         defer { isRequesting = false }
         if await cameraPermission() {
-            beginCapture()
+            (capture ?? beginCapture)()
         } else {
             showCameraPermissionAlert = true
         }

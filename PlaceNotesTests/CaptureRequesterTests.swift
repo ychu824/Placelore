@@ -187,4 +187,40 @@ final class CaptureRequesterTests: XCTestCase {
         XCTAssertEqual(recorder.captures, 1)
         XCTAssertEqual(recorder.permissionAsks, 1)
     }
+
+    // MARK: - A capture at a place the caller already knows
+
+    func testAKnownPlaceCaptureAsksTheCameraThenRunsTheCaptureItWasGiven() async {
+        let recorder = Recorder(status: .active, cameraGranted: true)
+        let requester = makeRequester(recorder)
+        var knownPlaceCaptures = 0
+
+        await requester.request(beginning: { knownPlaceCaptures += 1 })
+
+        XCTAssertEqual(recorder.permissionAsks, 1)
+        XCTAssertEqual(knownPlaceCaptures, 1)
+        XCTAssertEqual(recorder.captures, 0)
+    }
+
+    func testAKnownPlaceCaptureWithoutCameraAccessShowsTheAlert() async {
+        let recorder = Recorder(status: .active, cameraGranted: false)
+        let requester = makeRequester(recorder)
+        var knownPlaceCaptures = 0
+
+        await requester.request(beginning: { knownPlaceCaptures += 1 })
+
+        XCTAssertEqual(knownPlaceCaptures, 0)
+        XCTAssertTrue(requester.showCameraPermissionAlert)
+    }
+
+    func testAKnownPlaceCaptureDoesNotAskAboutTracking() async {
+        let recorder = Recorder(status: .disabled, cameraGranted: true)
+        let requester = makeRequester(recorder)
+        var knownPlaceCaptures = 0
+
+        await requester.request(beginning: { knownPlaceCaptures += 1 })
+
+        XCTAssertFalse(requester.showTrackingOffAlert)
+        XCTAssertEqual(knownPlaceCaptures, 1)
+    }
 }
