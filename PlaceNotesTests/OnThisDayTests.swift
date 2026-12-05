@@ -171,6 +171,23 @@ final class OnThisDayTests: XCTestCase {
         XCTAssertEqual(pick(), OnThisDayPick(visit: photographed, yearsAgo: 2))
     }
 
+    func testACalendarWhoseYearsAreNotACountStillCountsThem() {
+        var chinese = Calendar(identifier: .chinese)
+        chinese.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        // The last year of one sixty-year cycle and the first of the next.
+        let before = chinese.date(from: DateComponents(era: 78, year: 60, month: 1, day: 10, hour: 12))!
+        let after = chinese.date(from: DateComponents(era: 79, year: 1, month: 1, day: 10, hour: 12))!
+        let stay = makeStay(at: before)
+
+        XCTAssertEqual(pick(on: after, calendar: chinese), OnThisDayPick(visit: stay, yearsAgo: 1))
+    }
+
+    func testTheEyebrowCountsTheYears() throws {
+        XCTAssertEqual(OnThisDay.eyebrow(yearsAgo: 1, bundle: try bundle("en")), "On this day · 1 year ago")
+        XCTAssertEqual(OnThisDay.eyebrow(yearsAgo: 3, bundle: try bundle("en")), "On this day · 3 years ago")
+        XCTAssertEqual(OnThisDay.eyebrow(yearsAgo: 3, bundle: try bundle("zh-Hans")), "那年今日 · 3 年前")
+    }
+
     func testAStayNothingWasWrittenAboutIsToldByItsTimeAndLength() throws {
         let stay = makeStay(at: date(2025, 12, 5, 9, 42), minutes: 72)
 

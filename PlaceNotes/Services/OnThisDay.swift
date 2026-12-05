@@ -34,6 +34,10 @@ enum OnThisDay {
         }?.pick
     }
 
+    static func eyebrow(yearsAgo: Int, bundle: Bundle = .main) -> String {
+        String(localized: "On this day · \(yearsAgo) years ago", bundle: bundle)
+    }
+
     /// What the card says of a stay nothing was written about.
     static func fallbackLine(
         for visit: Visit,
