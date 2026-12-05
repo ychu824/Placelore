@@ -22,7 +22,6 @@ struct MonthlyReport: Identifiable {
     let monthStart: Date
     let topPlaces: [PlaceRanking]
     let totalTrackedMinutes: Int
-    let preferredTimeOfDay: TimeOfDay
     let visitsByTimeOfDay: [TimeOfDay: Int]
     let totalVisits: Int
     let placesVisited: Int
@@ -103,7 +102,6 @@ final class ReportGenerator {
                 monthStart: referenceDate,
                 topPlaces: [],
                 totalTrackedMinutes: 0,
-                preferredTimeOfDay: .morning,
                 visitsByTimeOfDay: [:],
                 totalVisits: 0,
                 placesVisited: 0,
@@ -160,7 +158,6 @@ final class ReportGenerator {
             monthStart: month.start,
             topPlaces: Array(topPlaces.prefix(10)),
             totalTrackedMinutes: visitsInMonth.reduce(0) { $0 + $1.durationMinutes },
-            preferredTimeOfDay: timeOfDayCounts.max(by: { $0.value < $1.value })?.key ?? .morning,
             visitsByTimeOfDay: timeOfDayCounts,
             totalVisits: visitsInMonth.count,
             placesVisited: placesVisited,

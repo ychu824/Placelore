@@ -1263,32 +1263,12 @@
         }
       }
     },
-    "Total Visits" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到访总数"
-          }
-        }
-      }
-    },
     "Total Time" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "总时长"
-          }
-        }
-      }
-    },
-    "Most Active" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最活跃时段"
           }
         }
       }
@@ -3697,6 +3677,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开到访记录"
+          }
+        }
+      }
+    },
+    "Time tracked" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录时长"
+          }
+        }
+      }
+    },
+    "New places" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新地点"
+          }
+        }
+      }
+    },
+    "Longest streak" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长连续"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        }
+      }
+    },
+    "Shares this month as a picture" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以图片分享这个月"
+          }
+        }
+      }
+    },
+    "Chooses the month" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择月份"
           }
         }
       }

@@ -160,7 +160,9 @@ final class ReportGeneratorTests: XCTestCase {
 
         let report = ReportGenerator.generateMonthlyReport(places: [place], minStayMinutes: 10)
         XCTAssertEqual(report.totalVisits, 6)
-        XCTAssertEqual(report.preferredTimeOfDay, .morning)
+        XCTAssertEqual(report.visitsByTimeOfDay[.morning], 5)
+        XCTAssertEqual(report.visitsByTimeOfDay[.evening], 1)
+        XCTAssertNil(report.visitsByTimeOfDay[.night])
     }
 
     func testMonthlyReportEmptyPlaces() {

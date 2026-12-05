@@ -8,104 +8,198 @@ struct InsightsView: View {
     @StateObject private var viewModel = ReportViewModel()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isOnScreen) private var isOnScreen
-
-    private static let topPlaceLimit = 5
+    @Environment(\.colorScheme) private var colorScheme
 
     private var refreshKey: [Int] {
         MonthlyReport.dataKey(for: places) + [settings.minStayMinutes]
     }
 
     var body: some View {
-        Group {
-            if let report = viewModel.report, !report.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        ReportHeaderView(report: report)
-                        TimeOfDayChartView(report: report)
-                        // A month of stays all shorter than the minimum has
-                        // visits to count but no place to rank.
-                        if !report.topPlaces.isEmpty {
-                            TopPlacesSection(topPlaces: Array(report.topPlaces.prefix(Self.topPlaceLimit)))
+        // A stack and not a group: until the report is built there is
+        // nothing inside, a group of nothing is no view, and what hangs on
+        // it never runs. The report is built from there.
+        ZStack {
+            if let report = viewModel.report {
+                if report.isEmpty, viewModel.months.count < 2 {
+                    InsightsEmptyMonth()
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 24) {
+                            InsightsMonthHeader(
+                                title: report.month,
+                                shown: report.monthStart,
+                                months: viewModel.months,
+                                picture: viewModel.shareContent.map {
+                                    InsightsShareImage(content: $0, colorScheme: colorScheme)
+                                },
+                                onChoose: { viewModel.choose($0, places: places) }
+                            )
+                            if let content = viewModel.shareContent {
+                                InsightsTiles(tiles: content.tiles)
+                                TimeOfDayChartView(report: report)
+                                // A month of stays all shorter than the
+                                // minimum has visits to count but no place
+                                // to rank.
+                                if !report.topPlaces.isEmpty {
+                                    TopPlacesSection(topPlaces: Array(report.topPlaces.prefix(InsightsShare.topPlaceLimit)))
+                                }
+                            } else {
+                                // Only the current month is offered without
+                                // stays: an earlier one that lost them gives
+                                // way to it.
+                                InsightsEmptyMonth()
+                                    .padding(.top, 48)
+                            }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 20)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 20)
                 }
-            } else {
-                ContentUnavailableView(
-                    "No visits this month",
-                    systemImage: "chart.bar",
-                    description: Text("Your month in review appears here once you have visited a place.")
-                )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.theme(.background))
         .navigationTitle(Text("tab.insights"))
         .onAppear {
-            viewModel.generateReport(places: places)
+            viewModel.refresh(places: places)
         }
         .onReturnToScreen {
-            viewModel.generateReport(places: places)
+            viewModel.refresh(places: places)
         }
         .onChange(of: refreshKey) { _, _ in
-            viewModel.generateReport(places: places)
+            viewModel.refresh(places: places)
         }
-        // The report is for the current month, and the month can change
-        // while the app is in the background or while this screen is open.
-        // Behind another tab there is nobody to show it to, and returning
-        // builds it again.
+        // The report follows the current month until another is chosen, and
+        // the month can change while the app is in the background or while
+        // this screen is open. Behind another tab there is nobody to show it
+        // to, and returning builds it again.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, isOnScreen {
-                viewModel.generateReport(places: places)
+                viewModel.refresh(places: places)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
             if isOnScreen {
-                viewModel.generateReport(places: places)
+                viewModel.refresh(places: places)
             }
         }
     }
 }
 
-struct ReportHeaderView: View {
-    let report: MonthlyReport
-
+private struct InsightsEmptyMonth: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(report.month)
-                .font(.title2.bold())
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.cardGap), GridItem(.flexible(), spacing: Theme.Spacing.cardGap)], spacing: Theme.Spacing.cardGap) {
-                StatCard(title: "Total Visits", value: "\(report.totalVisits)", icon: "mappin")
-                StatCard(title: "Total Time", value: DurationText.short(minutes: report.totalTrackedMinutes), icon: "clock")
-                StatCard(title: "Places visited", value: "\(report.placesVisited)", icon: "mappin.and.ellipse")
-                StatCard(title: "Most Active", value: report.preferredTimeOfDay.localizedName, icon: "sun.max.fill")
-            }
-        }
+        ContentUnavailableView(
+            "No visits this month",
+            systemImage: "chart.bar",
+            description: Text("Your month in review appears here once you have visited a place.")
+        )
     }
 }
 
-struct StatCard: View {
-    let title: LocalizedStringKey
-    let value: String
-    let icon: String
+private struct InsightsMonthHeader: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let title: String
+    let shown: Date
+    let months: [Date]
+    /// Nil for a month without stays: there is nothing to share.
+    let picture: InsightsShareImage?
+    let onChoose: (Date) -> Void
 
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-            Text(value)
-                .font(.themeNumeral(.title3))
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.theme(.textSecondary))
+        // Beside the share button a large month has no room for its own
+        // name, and is broken in the middle of the word.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Spacing.small))
+        layout {
+            month
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let picture {
+                ShareLink(item: picture, preview: SharePreview(title, icon: Image(systemName: "chart.bar.fill"))) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHint("Shares this month as a picture")
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .padding(.horizontal, 8)
-        .themeCard(radius: Theme.Radius.tile)
+    }
+
+    @ViewBuilder
+    private var month: some View {
+        if months.count > 1 {
+            Menu {
+                Picker("Month", selection: Binding(get: { shown }, set: onChoose)) {
+                    ForEach(months, id: \.self) { month in
+                        Text(DateText.fullMonthYear(month)).tag(month)
+                    }
+                }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    monthTitle
+                    Image(systemName: "chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.theme(.textSecondary))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint("Chooses the month")
+        } else {
+            monthTitle
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var monthTitle: some View {
+        Text(title)
+            .font(.title2.bold())
+            .foregroundStyle(.theme(.textPrimary))
+            .multilineTextAlignment(.leading)
+    }
+}
+
+private struct InsightsTiles: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let tiles: [InsightsTile]
+
+    var body: some View {
+        // Two in a row leave a large value a few characters each.
+        let column = GridItem(.flexible(), spacing: Theme.Spacing.cardGap)
+        LazyVGrid(
+            columns: Array(repeating: column, count: dynamicTypeSize.isAccessibilitySize ? 1 : 2),
+            spacing: Theme.Spacing.cardGap
+        ) {
+            ForEach(Array(tiles.enumerated()), id: \.offset) { _, tile in
+                VStack(spacing: 6) {
+                    Image(systemName: tile.symbol)
+                        .font(.title3)
+                        .foregroundStyle(.theme(.accent))
+                        .accessibilityHidden(true)
+                    Text(tile.value)
+                        .font(.themeNumeral(.title3))
+                        .foregroundStyle(.theme(.textPrimary))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .accessibilityLabel(tile.spokenValue)
+                    Text(tile.label)
+                        .font(.caption)
+                        .foregroundStyle(.theme(.textSecondary))
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .padding(.horizontal, Theme.Spacing.small)
+                .themeCard(radius: Theme.Radius.tile)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 
