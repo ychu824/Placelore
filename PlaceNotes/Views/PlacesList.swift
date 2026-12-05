@@ -179,53 +179,64 @@ private struct SearchPlaceRow: View {
     let place: Place
     let minStayMinutes: Int
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var location: String? {
+        switch (place.city, place.state) {
+        case let (city?, state?): return String(localized: "\(city), \(state)")
+        case let (city?, nil): return city
+        case let (nil, state?): return state
+        case (nil, nil): return nil
+        }
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
-            PlaceGlyph(place: place)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(place.displayName)
-                    .font(.body.weight(.medium))
-
-                if place.nickname != nil {
-                    Text(place.name)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-
-                HStack(spacing: 6) {
-                    if let category = place.category, !category.isEmpty {
-                        Text(PlaceCategorizer.localizedLabel(for: category))
-                            .font(.caption)
-                            .foregroundStyle(.theme(.textSecondary))
-                    }
-                    if let city = place.city, let state = place.state {
-                        Text("\(city), \(state)")
-                            .font(.caption)
-                            .foregroundStyle(.theme(.textSecondary))
-                    } else if let city = place.city {
-                        Text(city)
-                            .font(.caption)
-                            .foregroundStyle(.theme(.textSecondary))
-                    } else if let state = place.state {
-                        Text(state)
-                            .font(.caption)
-                            .foregroundStyle(.theme(.textSecondary))
+        Group {
+            // Side by side, the counts leave a large-text name a few
+            // characters per line and it breaks inside words.
+            if dynamicTypeSize.isAccessibilitySize {
+                HStack(alignment: .top, spacing: 12) {
+                    PlaceGlyph(place: place)
+                    VStack(alignment: .leading, spacing: 3) {
+                        nameAndPlace
+                        counts(alignment: .leading)
                     }
                 }
-            }
-
-            Spacer()
-
-            VStack(alignment: .trailing, spacing: 3) {
-                Text("\(place.qualifiedStayCount(minMinutes: minStayMinutes)) visits")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(Color.accentColor)
-                Text(DurationText.short(minutes: place.totalQualifiedMinutes(minMinutes: minStayMinutes)))
-                    .font(.caption)
-                    .foregroundStyle(.theme(.textSecondary))
+            } else {
+                HStack(spacing: 12) {
+                    PlaceGlyph(place: place)
+                    nameAndPlace
+                    Spacer()
+                    counts(alignment: .trailing)
+                }
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var nameAndPlace: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(place.displayName)
+                .font(.body.weight(.medium))
+
+            if place.nickname != nil {
+                Text(place.name)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+
+            PlaceSubtitle(category: place.category, location: location)
+        }
+    }
+
+    private func counts(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 3) {
+            Text("\(place.qualifiedStayCount(minMinutes: minStayMinutes)) visits")
+                .font(.subheadline.bold())
+                .foregroundStyle(Color.accentColor)
+            Text(DurationText.short(minutes: place.totalQualifiedMinutes(minMinutes: minStayMinutes)))
+                .font(.caption)
+                .foregroundStyle(.theme(.textSecondary))
+        }
     }
 }

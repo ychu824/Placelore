@@ -64,18 +64,7 @@ struct LogbookVisitRow: View {
                 }
             }
 
-            HStack(spacing: 8) {
-                if let category = place.category, !category.isEmpty {
-                    Text(PlaceCategorizer.localizedLabel(for: category))
-                        .font(.caption)
-                        .foregroundStyle(.theme(.textSecondary))
-                }
-                if let city = place.city {
-                    Text(city)
-                        .font(.caption)
-                        .foregroundStyle(.theme(.textSecondary))
-                }
-            }
+            PlaceSubtitle(category: place.category, location: place.city)
         }
     }
 

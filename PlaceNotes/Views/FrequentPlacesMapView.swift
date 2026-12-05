@@ -570,7 +570,25 @@ struct CategoryPickerSheet: View {
     @State private var customName = ""
     @State private var customEmoji = ""
 
-    private let columns = [GridItem(.adaptive(minimum: 72))]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    // The cells widen with the text, so a larger size shows fewer columns
+    // instead of cutting every label short.
+    @ScaledMetric(relativeTo: .caption2) private var cellWidth: CGFloat = 72
+
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: cellWidth))]
+    }
+
+    private var currentName: some View {
+        Text(PlaceCategorizer.localizedLabel(for: place.category))
+            .font(.headline)
+    }
+
+    private var currentTag: some View {
+        Text("Current")
+            .font(.caption)
+            .foregroundStyle(.theme(.textSecondary))
+    }
 
     var body: some View {
         NavigationStack {
@@ -580,12 +598,17 @@ struct CategoryPickerSheet: View {
                     HStack(spacing: 8) {
                         Text(place.emoji)
                             .font(.title)
-                        Text(PlaceCategorizer.localizedLabel(for: place.category))
-                            .font(.headline)
-                        Spacer()
-                        Text("Current")
-                            .font(.caption)
-                            .foregroundStyle(.theme(.textSecondary))
+                        if dynamicTypeSize.isAccessibilitySize {
+                            VStack(alignment: .leading, spacing: 2) {
+                                currentName
+                                currentTag
+                            }
+                            Spacer(minLength: 0)
+                        } else {
+                            currentName
+                            Spacer()
+                            currentTag
+                        }
                     }
                     .padding()
                     .themeCard(radius: Theme.Radius.tile)
