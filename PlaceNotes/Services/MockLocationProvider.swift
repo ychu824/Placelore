@@ -140,10 +140,7 @@ final class MockLocationProvider {
 
         // Only delete places that match known mock names and their visits
         for place in places where mockPlaceNames.contains(place.name) {
-            for visit in place.visits {
-                context.delete(visit)
-            }
-            context.delete(place)
+            ModelDeletion.delete(place, in: context)
         }
 
         try? context.save()

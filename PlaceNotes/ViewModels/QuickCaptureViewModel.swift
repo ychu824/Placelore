@@ -168,8 +168,7 @@ final class QuickCaptureViewModel: ObservableObject {
         let visitID = payload.visitID
         let visitDesc = FetchDescriptor<Visit>(predicate: #Predicate { $0.id == visitID })
         if let visit = (try? context.fetch(visitDesc))?.first {
-            JournalEntryDeletion.cleanupPhotos(for: visit)
-            context.delete(visit)
+            ModelDeletion.delete(visit, in: context)
         }
         try? context.save()
         dismissToast(payload)

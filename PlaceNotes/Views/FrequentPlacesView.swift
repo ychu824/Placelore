@@ -150,11 +150,7 @@ struct FrequentPlacesView: View {
     }
 
     private func deletePlace(_ place: Place) {
-        JournalEntryDeletion.cleanupPhotos(for: place)
-        for visit in place.visits {
-            modelContext.delete(visit)
-        }
-        modelContext.delete(place)
+        ModelDeletion.delete(place, in: modelContext)
         try? modelContext.save()
         placeToDelete = nil
         viewModel.refresh(places: places)

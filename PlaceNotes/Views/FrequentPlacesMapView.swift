@@ -610,11 +610,7 @@ struct PlaceDetailSheet: View {
         }
         .alert("Delete Place?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive) {
-                JournalEntryDeletion.cleanupPhotos(for: place)
-                for visit in place.visits {
-                    modelContext.delete(visit)
-                }
-                modelContext.delete(place)
+                ModelDeletion.delete(place, in: modelContext)
                 try? modelContext.save()
                 onDelete?()
                 dismiss()

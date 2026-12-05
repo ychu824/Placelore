@@ -134,8 +134,10 @@ final class QuickCaptureViewModelTests: XCTestCase {
         XCTAssertEqual(entries.first?.place?.id, place.id)
     }
 
-    private func finishedCapture() async throws -> (QuickCaptureViewModel, QuickCaptureViewModel.ToastPayload) {
-        let context = try makeContext()
+    private func finishedCapture(
+        in store: ModelContext? = nil
+    ) async throws -> (QuickCaptureViewModel, QuickCaptureViewModel.ToastPayload) {
+        let context = try store ?? makeContext()
         context.insert(Place(name: "Office", latitude: 37.78, longitude: -122.41))
         try context.save()
         let vm = QuickCaptureViewModel(oneShot: StubOneShot(), context: context)
@@ -150,6 +152,17 @@ final class QuickCaptureViewModelTests: XCTestCase {
         }
         XCTFail("the capture never finished")
         throw CancellationError()
+    }
+
+    func testUndoingACaptureTakesItsStayAndItsEntry() async throws {
+        let context = try makeContext()
+        let (vm, payload) = try await finishedCapture(in: context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<JournalEntry>()), 1)
+
+        vm.undoNewVisit(payload)
+
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Visit>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<JournalEntry>()), 0)
     }
 
     func testUndoFromAToastThatIsGoingAwayLeavesTheNextCaptureAlone() async throws {
