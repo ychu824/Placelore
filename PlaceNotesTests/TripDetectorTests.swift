@@ -280,6 +280,7 @@ final class TripDetectorTests: XCTestCase {
         let home = nyc(in: container)
         let hotel = sea(in: container)
         let orphan = Visit(arrivalDate: date(2026, 5, 1, 10), departureDate: date(2026, 5, 1, 12), place: nil)
+        container.mainContext.insert(orphan)
         let visits = [
             orphan,
             makeVisit(arrival: date(2026, 5, 2, 10), departure: date(2026, 5, 2, 18), place: hotel),
@@ -333,6 +334,8 @@ final class TripDetectorTests: XCTestCase {
         let v2 = makeVisit(arrival: date(2026, 5, 2, 10), departure: date(2026, 5, 2, 18), place: hotel)
         let entry1 = JournalEntry(title: "Day 1", body: "", date: date(2026, 5, 1, 12), photoAssetIdentifiers: ["a", "b"])
         let entry2 = JournalEntry(title: "Day 2", body: "", date: date(2026, 5, 2, 12), photoAssetIdentifiers: ["c"])
+        container.mainContext.insert(entry1)
+        container.mainContext.insert(entry2)
         v1.journalEntries.append(entry1)
         v2.journalEntries.append(entry2)
         let trip = TripDetector.buildTrip(from: [v1, v2], home: home.coordinate)

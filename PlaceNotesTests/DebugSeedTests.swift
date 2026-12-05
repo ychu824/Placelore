@@ -38,6 +38,9 @@ final class DebugSeedTests: XCTestCase {
         ctx.insert(visit)
         ctx.insert(feedback)
         try ctx.save()
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<PredictionFeedback>()), 1)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Visit>()), 1)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Place>()), 1)
 
         DebugSeed.clearAllData(in: ctx)
 

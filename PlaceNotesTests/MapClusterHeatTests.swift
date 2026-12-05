@@ -6,7 +6,7 @@ import CoreLocation
 @MainActor
 final class MapClusterHeatTests: XCTestCase {
 
-    /// iOS 17 traps on the relationships of a model that is in no context:
+    /// iOS 17 traps when two models that are both in no context are linked:
     /// every place is inserted here before its visits are linked.
     private var container: ModelContainer!
     private var context: ModelContext { container.mainContext }
