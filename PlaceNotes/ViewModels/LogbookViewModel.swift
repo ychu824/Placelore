@@ -26,9 +26,7 @@ final class LogbookViewModel: ObservableObject {
         let allVisits = places.flatMap { $0.visits }
         let minStay = settings.minStayMinutes
         let filtered = allVisits.filter {
-            $0.isQuickCapture
-                || !$0.journalEntries.isEmpty
-                || $0.effectiveDurationMinutes(cappedAt: nil, now: referenceDate) >= minStay
+            PlaceCatalog.isLogbookVisible($0, minStayMinutes: minStay, now: referenceDate)
         }
         let sortedAsc = filtered.sorted { $0.arrivalDate < $1.arrivalDate }
 
