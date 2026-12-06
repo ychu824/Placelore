@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import CoreLocation
 import Combine
 import ActivityKit
 import os
@@ -7,25 +8,41 @@ import os
 private let logger = Logger(subsystem: "dev.placelore.app", category: "LiveActivityManager")
 
 /// Drives the capture Live Activity that lives in the Dynamic Island / Lock
-/// Screen. It mirrors tracking state: a single activity is kept alive while
-/// tracking is `.active` and ended otherwise.
+/// Screen. A single activity is kept alive while tracking is `.active` and
+/// ended otherwise, and it shows the stay the Now-at card in Journal shows,
+/// read again at each save of the store. A change of where the user is
+/// reaches it at the next save: raw samples are saved every ten fixes.
 ///
 /// Note: iOS only ever surfaces one app's Live Activity in the Dynamic Island at
 /// a time, so while another app (e.g. an airline boarding pass) is occupying the
 /// island ours yields to it and is shown on the Lock Screen instead. The in-app
 /// capture button on the tab bar remains the always-available fallback.
-///
-/// All tracking-state callbacks are delivered on the main run loop via the
-/// Combine subscription below, so ActivityKit mutations stay on the main thread.
+@MainActor
 final class LiveActivityManager {
+    typealias State = CaptureActivityAttributes.ContentState
 
     private var cancellable: AnyCancellable?
 
-    private let defaults: UserDefaults
-    private static let shownStayKey = "liveActivityShownStay"
+    /// What the island should show now.
+    private let currentState: () -> State
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    init(currentState: @escaping () -> State) {
+        self.currentState = currentState
+    }
+
+    /// The manager the app runs: the island reads the stay from this store
+    /// and where the user is from `location`, again at each of the `saves`.
+    static func following(
+        _ context: ModelContext,
+        location: @escaping () -> CLLocation?,
+        saves: AnyPublisher<Void, Never> = StoreSaves.publisher,
+        now: @escaping () -> Date = Date.init
+    ) -> LiveActivityManager {
+        let manager = LiveActivityManager {
+            currentState(in: context, userLocation: location(), now: now())
+        }
+        manager.followSaves(saves)
+        return manager
     }
 
     func observe(_ trackingManager: TrackingManager) {
@@ -39,92 +56,71 @@ final class LiveActivityManager {
         sync(status: trackingManager.state.status)
     }
 
-    /// The stay on show, by its own identifier and kept with the settings:
-    /// the island outlives the app, and is followed after a relaunch.
-    private var shownStay: UUID? {
-        get { defaults.string(forKey: Self.shownStayKey).flatMap(UUID.init(uuidString:)) }
-        set { defaults.set(newValue?.uuidString, forKey: Self.shownStayKey) }
-    }
-    /// What was last sent of it; nil after a relaunch, when the first
-    /// follow sends it again.
-    private var shownState: CaptureActivityAttributes.ContentState?
+    /// What was last sent; nil when nothing is known to be on show.
+    private var shownState: State?
     /// The updates in the order they were sent: each waits for the one
     /// before, or a later name could be overwritten by an earlier one.
     private var sending: Task<Void, Never>?
 
-    private func forgetShownStay() {
-        shownStay = nil
-        shownState = nil
+    /// The stay the Now-at card in Journal shows, read from the store: a
+    /// stay moved to another place, a renamed place, a stay that ended or is
+    /// gone are all seen as they are now.
+    static func currentState(in context: ModelContext, userLocation: CLLocation?, now: Date) -> State {
+        let open = FetchDescriptor<Visit>(predicate: #Predicate { $0.departureDate == nil })
+        let openVisits: [Visit]
+        do {
+            openVisits = try context.fetch(open)
+        } catch {
+            logger.error("Reading the open stays failed: \(error.localizedDescription, privacy: .public)")
+            openVisits = []
+        }
+        guard let stay = CurrentlyAtFormatter.currentStay(among: openVisits, userLocation: userLocation, now: now),
+              let place = stay.place
+        else { return State(placeName: nil) }
+        return State(
+            placeName: place.displayName,
+            placeEmoji: place.emoji,
+            arrivalDate: stay.arrivalDate,
+            priorVisitCount: place.priorVisitCount
+        )
     }
 
-    /// Shows the stay's place in the island without restarting the
-    /// activity, as the Now-at card in Journal does: name, emoji, arrival
-    /// and earlier visits. Then follows it: see `followShownStay(in:)`.
-    @MainActor
-    func show(_ visit: Visit) {
-        guard let state = Self.state(for: visit) else { return }
-        shownStay = visit.id
+    /// What a new island starts with: it is on show from then on.
+    func startingState() -> State {
+        let state = currentState()
         shownState = state
-        send(state)
+        return state
     }
 
-    /// The stay on show can be moved to another place, and its place
-    /// renamed, after it was shown: the island would keep the old name
-    /// until the next stay.
-    @MainActor
-    func followShownStay(in context: ModelContext) {
-        if let state = change(in: context) {
+    private var savesSubscription: AnyCancellable?
+
+    /// Follows the store from here, not from a screen: after iOS launches
+    /// the app in the background no screen is there to pass the saves on,
+    /// and the island kept a place the user had left.
+    func followSaves(_ saves: AnyPublisher<Void, Never>) {
+        savesSubscription = saves.sink { [weak self] in
+            self?.follow()
+        }
+    }
+
+    /// Sends what changed on the island since it was last sent.
+    func follow() {
+        if let state = change() {
             send(state)
         }
     }
 
-    /// What to send of the stay on show, or nil when that is what was sent
-    /// last. A stay that is gone is taken off the island, once.
-    @MainActor
-    func change(in context: ModelContext) -> CaptureActivityAttributes.ContentState? {
-        guard let id = shownStay else { return nil }
-        var descriptor = FetchDescriptor<Visit>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        let found: [Visit]
-        do {
-            found = try context.fetch(descriptor)
-        } catch {
-            logger.error("Reading the stay on show failed: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
-        guard let visit = found.first, let state = Self.state(for: visit) else {
-            forgetShownStay()
-            return CaptureActivityAttributes.ContentState(placeName: nil)
-        }
+    /// What to send, or nil when that is what is on show.
+    func change() -> State? {
+        let state = currentState()
         guard state != shownState else { return nil }
         shownState = state
         return state
     }
 
-    static func state(for visit: Visit) -> CaptureActivityAttributes.ContentState? {
-        guard visit.isLive, let place = visit.place, place.isLive else { return nil }
-        return CaptureActivityAttributes.ContentState(
-            placeName: place.displayName,
-            placeEmoji: place.emoji,
-            arrivalDate: visit.arrivalDate,
-            priorVisitCount: place.priorVisitCount
-        )
-    }
-
-    @MainActor
-    private func send(_ state: CaptureActivityAttributes.ContentState) {
-        guard let activity = Activity<CaptureActivityAttributes>.activities.first else { return }
-        let previous = sending
-        sending = Task {
-            await previous?.value
-            await activity.update(ActivityContent(state: state, staleDate: nil))
-        }
-    }
-
     func sync(status: TrackingStatus) {
-        // The island ends, and the one that starts again shows no place.
         if status != .active {
-            forgetShownStay()
+            shownState = nil
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         switch status {
@@ -136,21 +132,33 @@ final class LiveActivityManager {
     }
 
     private func startIfNeeded() {
-        guard Activity<CaptureActivityAttributes>.activities.isEmpty else { return }
+        guard Activity<CaptureActivityAttributes>.activities.isEmpty else {
+            // Already running: one that outlived the app shows what it
+            // showed then; this one, when tracking reports its state again,
+            // is only brought up to date.
+            follow()
+            return
+        }
         let attributes = CaptureActivityAttributes(startedAt: Date())
-        let state = CaptureActivityAttributes.ContentState(placeName: nil)
+        let state = startingState()
         do {
             _ = try Activity.request(
                 attributes: attributes,
                 content: ActivityContent(state: state, staleDate: nil),
                 pushType: nil
             )
-            // A new island shows no place: one dismissed while the app was
-            // away must not take up the stay the old one showed.
-            forgetShownStay()
             logger.info("Capture Live Activity started")
         } catch {
             logger.error("Failed to start Live Activity: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func send(_ state: State) {
+        guard let activity = Activity<CaptureActivityAttributes>.activities.first else { return }
+        let previous = sending
+        sending = Task {
+            await previous?.value
+            await activity.update(ActivityContent(state: state, staleDate: nil))
         }
     }
 

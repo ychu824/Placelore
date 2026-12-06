@@ -21,7 +21,7 @@ enum QuickCaptureService {
     /// matching radius, a "nearest" lookup could mis-attribute across neighbors.
     static let liveFixAccuracyThreshold: CLLocationDistance = 50
 
-    /// Max age (seconds) for a cached `LocationManager.userLocation` fallback
+    /// Max age (seconds) for a cached `LocationManager.lastFix` fallback
     /// to count as "recent enough" to attribute a photo to.
     static let cachedFixMaxAge: TimeInterval = 120
 

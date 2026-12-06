@@ -104,8 +104,12 @@ struct PlaceNotesApp: App {
             beginCapture: { quickCaptureViewModel.beginCapture() }
         )
 
-        // Mirror tracking state into the Dynamic Island capture Live Activity.
-        let liveActivityManager = LiveActivityManager()
+        // Mirror tracking state into the Dynamic Island capture Live Activity,
+        // and the stay the Now-at card in Journal shows.
+        let liveActivityManager = LiveActivityManager.following(
+            container.mainContext,
+            location: { [weak locationManager] in locationManager?.lastFix }
+        )
         liveActivityManager.observe(trackingManager)
         self.liveActivityManager = liveActivityManager
 
@@ -114,7 +118,6 @@ struct PlaceNotesApp: App {
         locationManager.onVisitRecorded = { visit in
             if let place = visit.place {
                 NotificationManager.shared.checkMilestone(for: place)
-                liveActivityManager.show(visit)
             }
         }
     }
@@ -138,9 +141,6 @@ struct PlaceNotesApp: App {
                     #if DEBUG
                     MockLocationProvider.seedIfNeeded(context: modelContainer.mainContext)
                     #endif
-                }
-                .onReceive(StoreSaves.publisher) { _ in
-                    liveActivityManager.followShownStay(in: modelContainer.mainContext)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
                     guard settings.predictionFeedbackEnabled else { return }

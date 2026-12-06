@@ -51,7 +51,8 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     @Published var userLocation: CLLocationCoordinate2D?
 
     /// Last raw fix delivered by Core Location (coordinate, accuracy, timestamp).
-    /// Used by photo capture as a fallback when a fresh one-shot fails.
+    /// Photo capture falls back on it when a fresh one-shot fails; the Now-at
+    /// card and the island tell from it whether the user is still at a place.
     @Published var lastFix: CLLocation?
 
     var onVisitRecorded: ((Visit) -> Void)?

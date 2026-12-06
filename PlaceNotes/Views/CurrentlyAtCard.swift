@@ -29,7 +29,7 @@ struct CurrentStaySection: View {
         let _ = expiries
         if let stay = CurrentlyAtFormatter.currentStay(
             among: openVisits,
-            userLocation: locationManager.userLocation,
+            userLocation: locationManager.lastFix,
             now: Date()
         ), let place = stay.place {
             Section {
@@ -191,24 +191,24 @@ struct CurrentlyAtCard: View {
 }
 
 enum CurrentlyAtFormatter {
-    /// Maximum distance (meters) the user can be from a place before the
-    /// Now-at card is hidden. Slightly larger than `LocationManager`'s
-    /// 80m dwell radius to absorb GPS noise without flickering.
+    /// How far (meters) past a fix's accuracy the user must be from a place
+    /// before the Now-at card is hidden. Larger than `LocationManager`'s 80m
+    /// dwell radius.
     static let presenceThresholdMeters: CLLocationDistance = 150
 
-    /// Whether the user is close enough to the place to still be considered
-    /// "at" it. Returns true when the user's location is unknown so the card
-    /// still renders before the first fix arrives.
+    /// Whether the user can still be at the place. A fix says they have
+    /// left only when, wrong by all its accuracy, it would still be too far:
+    /// one noisy fix took the card off for a moment, and the island with it.
+    /// With no fix yet, or one without an accuracy, the stay is trusted.
     static func isUserAtPlace(
-        userLocation: CLLocationCoordinate2D?,
+        userLocation: CLLocation?,
         placeLatitude: Double,
         placeLongitude: Double,
         thresholdMeters: CLLocationDistance = presenceThresholdMeters
     ) -> Bool {
-        guard let userLocation else { return true }
-        let user = CLLocation(latitude: userLocation.latitude, longitude: userLocation.longitude)
+        guard let userLocation, userLocation.horizontalAccuracy >= 0 else { return true }
         let place = CLLocation(latitude: placeLatitude, longitude: placeLongitude)
-        return user.distance(from: place) <= thresholdMeters
+        return userLocation.distance(from: place) - userLocation.horizontalAccuracy <= thresholdMeters
     }
 
     static func elapsed(arrivalDate: Date, now: Date) -> String {
@@ -228,7 +228,7 @@ enum CurrentlyAtFormatter {
     /// is still open is a stay the tracker lost, not a second place.
     static func currentStay(
         among openVisits: [Visit],
-        userLocation: CLLocationCoordinate2D?,
+        userLocation: CLLocation?,
         now: Date
     ) -> Visit? {
         let cutoff = now.addingTimeInterval(-maximumAgeSeconds)

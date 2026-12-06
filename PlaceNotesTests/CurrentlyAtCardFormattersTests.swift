@@ -15,6 +15,13 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
     private let placeLat = 47.6446
     private let placeLon = -122.1390
 
+    private func fix(_ latitude: Double, _ longitude: Double, accuracy: CLLocationAccuracy = 5) -> CLLocation {
+        CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: base
+        )
+    }
+
     func testIsUserAtPlaceTrueWhenUserLocationUnknown() {
         XCTAssertTrue(
             CurrentlyAtFormatter.isUserAtPlace(
@@ -26,7 +33,7 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
     }
 
     func testIsUserAtPlaceTrueWhenUserIsAtPlace() {
-        let user = CLLocationCoordinate2D(latitude: placeLat, longitude: placeLon)
+        let user = fix(placeLat, placeLon)
         XCTAssertTrue(
             CurrentlyAtFormatter.isUserAtPlace(
                 userLocation: user,
@@ -38,10 +45,7 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
 
     func testIsUserAtPlaceTrueWhenWithinThreshold() {
         // ~50m north of the place — well within the 150m default threshold.
-        let user = CLLocationCoordinate2D(
-            latitude: placeLat + 0.00045,
-            longitude: placeLon
-        )
+        let user = fix(placeLat + 0.00045, placeLon)
         XCTAssertTrue(
             CurrentlyAtFormatter.isUserAtPlace(
                 userLocation: user,
@@ -53,10 +57,7 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
 
     func testIsUserAtPlaceFalseWhenBeyondThreshold() {
         // ~500m east of the place — well outside the 150m default threshold.
-        let user = CLLocationCoordinate2D(
-            latitude: placeLat,
-            longitude: placeLon + 0.0067
-        )
+        let user = fix(placeLat, placeLon + 0.0067)
         XCTAssertFalse(
             CurrentlyAtFormatter.isUserAtPlace(
                 userLocation: user,
@@ -68,10 +69,7 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
 
     func testIsUserAtPlaceHonorsCustomThreshold() {
         // ~200m north — outside 150m default but inside an explicit 300m override.
-        let user = CLLocationCoordinate2D(
-            latitude: placeLat + 0.0018,
-            longitude: placeLon
-        )
+        let user = fix(placeLat + 0.0018, placeLon)
         XCTAssertFalse(
             CurrentlyAtFormatter.isUserAtPlace(
                 userLocation: user,
@@ -210,12 +208,44 @@ final class CurrentlyAtCardFormattersTests: XCTestCase {
         XCTAssertEqual(CurrentlyAtFormatter.currentStay(among: [fresh], userLocation: nil, now: base)?.id, fresh.id)
     }
 
+    /// A fix says the user has left only when, wrong by all its accuracy,
+    /// it is still too far: one noisy fix took the card off for a moment.
+    func testANoisyFixDoesNotSayTheUserHasLeft() {
+        // ~200m north, give or take 300m.
+        let user = fix(placeLat + 0.0018, placeLon, accuracy: 300)
+        XCTAssertTrue(CurrentlyAtFormatter.isUserAtPlace(userLocation: user, placeLatitude: placeLat, placeLongitude: placeLon))
+    }
+
+    /// Far enough to be sure even so: a phone on the subway after leaving.
+    func testANoisyFixFarEnoughSaysTheUserHasLeft() {
+        // ~2km east, give or take 500m.
+        let user = fix(placeLat, placeLon + 0.0268, accuracy: 500)
+        XCTAssertFalse(CurrentlyAtFormatter.isUserAtPlace(userLocation: user, placeLatitude: placeLat, placeLongitude: placeLon))
+    }
+
+    /// All of the accuracy is allowed for, no more: ~200m away, ±40m is
+    /// too far, ±60m may be at the place.
+    func testTheWholeAccuracyIsAllowedForAndNoMore() {
+        let place = CLLocation(latitude: placeLat, longitude: placeLon)
+        let north = placeLat + 0.0018
+        let distance = fix(north, placeLon).distance(from: place)
+        XCTAssertEqual(distance, 200, accuracy: 5)
+
+        XCTAssertFalse(CurrentlyAtFormatter.isUserAtPlace(userLocation: fix(north, placeLon, accuracy: distance - 150 - 10), placeLatitude: placeLat, placeLongitude: placeLon))
+        XCTAssertTrue(CurrentlyAtFormatter.isUserAtPlace(userLocation: fix(north, placeLon, accuracy: distance - 150 + 10), placeLatitude: placeLat, placeLongitude: placeLon))
+    }
+
+    func testAFixWithNoAccuracySaysNothing() {
+        let user = fix(placeLat, placeLon + 0.0067, accuracy: -1)
+        XCTAssertTrue(CurrentlyAtFormatter.isUserAtPlace(userLocation: user, placeLatitude: placeLat, placeLongitude: placeLon))
+    }
+
     @MainActor
     func testAStayTheUserHasWalkedAwayFromIsNotCurrent() throws {
         let container = try makeContainer()
         let stay = makeOpenStay(in: container, arrivedBefore: base, by: 600)
-        let near = CLLocationCoordinate2D(latitude: placeLat + 0.00045, longitude: placeLon)
-        let far = CLLocationCoordinate2D(latitude: placeLat, longitude: placeLon + 0.0067)
+        let near = fix(placeLat + 0.00045, placeLon)
+        let far = fix(placeLat, placeLon + 0.0067)
 
         XCTAssertEqual(CurrentlyAtFormatter.currentStay(among: [stay], userLocation: near, now: base)?.id, stay.id)
         XCTAssertNil(CurrentlyAtFormatter.currentStay(among: [stay], userLocation: far, now: base))
