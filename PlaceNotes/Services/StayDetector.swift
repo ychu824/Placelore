@@ -8,6 +8,10 @@ enum StayDetector {
     /// Maximum accuracy (meters) to attempt venue labeling. Beyond this, fall back to address.
     static let maxAccuracyForVenueLabel: CLLocationAccuracy = 50
 
+    /// Maximum horizontal accuracy (meters) to accept a dwell sample.
+    /// Samples noisier than this are dropped.
+    static let maxSampleAccuracy: CLLocationAccuracy = 65
+
     // MARK: - Weighted Center
 
     /// Compute a weighted center from samples, giving more weight to more accurate ones.
@@ -101,7 +105,7 @@ enum StayDetector {
         horizontalAccuracy: CLLocationAccuracy,
         speed: CLLocationSpeed,
         timestamp: Date,
-        maxAccuracy: CLLocationAccuracy = 65,
+        maxAccuracy: CLLocationAccuracy = maxSampleAccuracy,
         maxSpeed: CLLocationSpeed = 2.0,
         maxAge: TimeInterval = 30
     ) -> Bool {
@@ -109,6 +113,56 @@ enum StayDetector {
         let isStationary = speed < 0 || speed <= maxSpeed
         let isRecent = abs(timestamp.timeIntervalSinceNow) < maxAge
         return isAccurate && isStationary && isRecent
+    }
+
+    // MARK: - Leaving the Dwell
+
+    struct DwellReading: Equatable {
+        let hasLeft: Bool
+        /// Noisy fixes outside the dwell since the last good fix inside it.
+        let noisyFixesOutside: Int
+    }
+
+    static let noisyFixesToLeave = 3
+
+    /// What a fix says about the dwell the user is in. A fix accurate
+    /// enough to be a dwell sample is taken at its word. A noisier one
+    /// leaves at once only when, wrong by all its accuracy, it would still
+    /// be outside; otherwise it takes `noisyFixesToLeave` of them outside
+    /// with no good fix inside between. One noisy fix ended the stay the
+    /// user was in; ignoring them all kept a stay at the door of a building
+    /// no good fix reaches. Noisy fixes inside neither count nor clear the
+    /// count: they scatter around the place the user is in. A fix with no
+    /// accuracy says nothing.
+    static func readDwell(
+        distanceFromCenter: CLLocationDistance,
+        horizontalAccuracy: CLLocationAccuracy,
+        dwellRadiusMeters: Double,
+        noisyFixesOutside: Int,
+        trustedAccuracy: CLLocationAccuracy = maxSampleAccuracy
+    ) -> DwellReading {
+        guard horizontalAccuracy >= 0 else {
+            return DwellReading(hasLeft: false, noisyFixesOutside: noisyFixesOutside)
+        }
+        if horizontalAccuracy <= trustedAccuracy {
+            return DwellReading(hasLeft: distanceFromCenter >= dwellRadiusMeters, noisyFixesOutside: 0)
+        }
+        if distanceFromCenter - horizontalAccuracy >= dwellRadiusMeters {
+            return DwellReading(hasLeft: true, noisyFixesOutside: 0)
+        }
+        guard distanceFromCenter >= dwellRadiusMeters else {
+            return DwellReading(hasLeft: false, noisyFixesOutside: noisyFixesOutside)
+        }
+        let count = noisyFixesOutside + 1
+        return count >= noisyFixesToLeave
+            ? DwellReading(hasLeft: true, noisyFixesOutside: 0)
+            : DwellReading(hasLeft: false, noisyFixesOutside: count)
+    }
+
+    /// Whether the dwell is due to be recorded. Not while noisy fixes land
+    /// outside it: the user may be in the building next door.
+    static func isDwellReadyToRecord(elapsed: TimeInterval, threshold: TimeInterval, isRecorded: Bool, noisyFixesOutside: Int) -> Bool {
+        elapsed >= threshold && !isRecorded && noisyFixesOutside == 0
     }
 
     // MARK: - Dwell Gap Cross-Check

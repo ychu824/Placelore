@@ -424,4 +424,82 @@ final class StayDetectorTests: XCTestCase {
             thresholdMeters: 250
         ))
     }
+
+    // MARK: - Leaving the dwell
+
+    private func read(_ distance: Double, _ accuracy: Double, after noisy: Int = 0) -> StayDetector.DwellReading {
+        StayDetector.readDwell(
+            distanceFromCenter: distance, horizontalAccuracy: accuracy,
+            dwellRadiusMeters: 80, noisyFixesOutside: noisy
+        )
+    }
+
+    private func left(_ distance: Double, _ accuracy: Double) -> Bool {
+        read(distance, accuracy).hasLeft
+    }
+
+    /// One noisy fix ended the stay, split it in two in the logbook and
+    /// gave it a new arrival time.
+    func testANoisyFixDoesNotEndTheDwell() {
+        XCTAssertEqual(read(200, 300), StayDetector.DwellReading(hasLeft: false, noisyFixesOutside: 1))
+    }
+
+    /// A building where no fix is better than 65 m: noisy fixes that keep
+    /// landing outside end the dwell, as the first did before. Ignoring
+    /// them recorded a stay at the door for the time spent inside.
+    func testNoisyFixesThatKeepLandingOutsideEndTheDwell() {
+        XCTAssertEqual(read(200, 300, after: 1), StayDetector.DwellReading(hasLeft: false, noisyFixesOutside: 2))
+        XCTAssertEqual(read(200, 300, after: 2), StayDetector.DwellReading(hasLeft: true, noisyFixesOutside: 0))
+    }
+
+    func testAGoodFixInsideForgetsTheNoisyOnes() {
+        XCTAssertEqual(read(30, 10, after: 2), StayDetector.DwellReading(hasLeft: false, noisyFixesOutside: 0))
+    }
+
+    /// Noisy fixes scatter around the place the user is in.
+    func testANoisyFixInsideNeitherCountsNorForgets() {
+        XCTAssertEqual(read(30, 300, after: 2), StayDetector.DwellReading(hasLeft: false, noisyFixesOutside: 2))
+    }
+
+    func testAFixWithNoAccuracySaysNothing() {
+        XCTAssertEqual(read(500, -1, after: 2), StayDetector.DwellReading(hasLeft: false, noisyFixesOutside: 2))
+    }
+
+    func testAnAccurateFixOutsideTheRadiusEndsTheDwell() {
+        XCTAssertTrue(left(100, 5))
+    }
+
+    /// Far enough to be sure even so: on the subway after leaving.
+    func testANoisyFixFarEnoughEndsTheDwellAtOnce() {
+        XCTAssertEqual(read(2_000, 500), StayDetector.DwellReading(hasLeft: true, noisyFixesOutside: 0))
+    }
+
+    /// All of a noisy fix's accuracy is allowed for, no more.
+    func testTheWholeAccuracyOfANoisyFixIsAllowedFor() {
+        XCTAssertTrue(left(200, 120))
+        XCTAssertFalse(left(200, 121))
+    }
+
+    /// A fix accurate enough to be a dwell sample is taken at its word: a
+    /// shop 100 m from where the user paused starts a stay of its own.
+    /// Waiting for more lost the shop, or merged it into the corner.
+    func testAFixAccurateEnoughToBeASampleLeavesOutsideTheRadius() {
+        XCTAssertTrue(left(100, 40))
+        XCTAssertTrue(left(80, 65))
+        XCTAssertFalse(left(79, 65))
+        XCTAssertFalse(left(80, 66))
+    }
+
+    func testAFixInsideTheRadiusDoesNotEndTheDwell() {
+        XCTAssertFalse(left(40, 5))
+    }
+
+    /// While noisy fixes land outside, the dwell is not recorded where it
+    /// began: the user may be in the building next door.
+    func testADwellIsNotRecordedWhileNoisyFixesLandOutside() {
+        XCTAssertTrue(StayDetector.isDwellReadyToRecord(elapsed: 300, threshold: 300, isRecorded: false, noisyFixesOutside: 0))
+        XCTAssertFalse(StayDetector.isDwellReadyToRecord(elapsed: 299, threshold: 300, isRecorded: false, noisyFixesOutside: 0))
+        XCTAssertFalse(StayDetector.isDwellReadyToRecord(elapsed: 300, threshold: 300, isRecorded: true, noisyFixesOutside: 0))
+        XCTAssertFalse(StayDetector.isDwellReadyToRecord(elapsed: 300, threshold: 300, isRecorded: false, noisyFixesOutside: 1))
+    }
 }

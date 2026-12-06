@@ -93,6 +93,8 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
 
     /// Distance (meters) the user must move before we consider them "left".
     private let dwellRadiusMeters: Double = 80
+    /// Noisy fixes outside the dwell since the last good fix inside it.
+    private var noisyFixesOutsideDwell = 0
 
     /// Minimum interval between orphan-open-visit sweeps. With a 5 m distance
     /// filter, running the SwiftData fetch on every fix would query several
@@ -111,9 +113,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     /// that's clearly far away can still trigger a close.
     private let maxAccuracyForOrphanClose: CLLocationAccuracy = 100
 
-    /// Maximum horizontal accuracy to accept a sample (meters).
-    /// Samples noisier than this are dropped.
-    private let maxAcceptableAccuracy: CLLocationAccuracy = 65
+    private let maxAcceptableAccuracy = StayDetector.maxSampleAccuracy
 
     /// Maximum speed (m/s) to accept a sample. ~3.6 km/h — faster means walking/driving, not staying.
     private let maxStationarySpeed: CLLocationSpeed = 2.0
@@ -224,8 +224,17 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
                     return
                 }
             }
-            if recordedDwellStartDate == start {
-                logger.debug("Dwell timer tick — already recorded for this dwell, skipping")
+            guard StayDetector.isDwellReadyToRecord(
+                elapsed: elapsed,
+                threshold: threshold,
+                isRecorded: recordedDwellStartDate == start,
+                noisyFixesOutside: noisyFixesOutsideDwell
+            ) else {
+                if recordedDwellStartDate == start {
+                    logger.debug("Dwell timer tick — already recorded for this dwell, skipping")
+                } else {
+                    logger.info("Dwell timer tick — \(self.noisyFixesOutsideDwell) noisy fixes outside the dwell, not recording")
+                }
                 return
             }
             logger.notice("Dwell threshold reached via timer (\(Int(elapsed))s >= \(Int(threshold))s) — recording visit")
@@ -400,6 +409,14 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
             let centerLocation = CLLocation(latitude: currentCenter.latitude, longitude: currentCenter.longitude)
             let distance = location.distance(from: centerLocation)
 
+            let reading = StayDetector.readDwell(
+                distanceFromCenter: distance,
+                horizontalAccuracy: location.horizontalAccuracy,
+                dwellRadiusMeters: dwellRadiusMeters,
+                noisyFixesOutside: noisyFixesOutsideDwell
+            )
+            noisyFixesOutsideDwell = reading.noisyFixesOutside
+
             if distance < dwellRadiusMeters {
                 if isAccurate && isStationary && isRecent {
                     if let last = dwellSamples.last,
@@ -423,14 +440,18 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
                 }
 
                 if let start = dwellStartDate,
-                   Date().timeIntervalSince(start) >= dwellThresholdSeconds,
-                   recordedDwellStartDate != start {
+                   StayDetector.isDwellReadyToRecord(
+                       elapsed: Date().timeIntervalSince(start),
+                       threshold: dwellThresholdSeconds,
+                       isRecorded: recordedDwellStartDate == start,
+                       noisyFixesOutside: noisyFixesOutsideDwell
+                   ) {
                     logger.notice("Dwell threshold met via location update — recording visit")
                     let cluster = buildCluster(from: dwellSamples, startDate: start)
                     recordDwellVisit(cluster: cluster, context: modelContext)
                 }
-            } else {
-                logger.info("Moved outside dwell radius (\(Int(distance))m >= \(Int(self.dwellRadiusMeters))m) — resetting dwell")
+            } else if reading.hasLeft {
+                logger.info("Left the dwell (\(Int(distance))m away, accuracy \(Int(location.horizontalAccuracy))m) — resetting dwell")
                 finalizeDwell()
                 // Start new dwell only if this sample is good
                 if isAccurate && isStationary && isRecent {
@@ -438,6 +459,8 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
                     dwellStartDate = Date()
                     logger.info("New dwell started at (\(location.coordinate.latitude), \(location.coordinate.longitude))")
                 }
+            } else {
+                logger.debug("Fix \(Int(distance))m away, accuracy \(Int(location.horizontalAccuracy))m, not trusted — \(reading.noisyFixesOutside) noisy fixes outside since a good one inside, dwell kept")
             }
         } else {
             // No dwell in progress — start one if sample is good
@@ -661,6 +684,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     private func finalizeDwell() {
+        noisyFixesOutsideDwell = 0
         guard !dwellSamples.isEmpty,
               let modelContext else {
             dwellSamples = []
