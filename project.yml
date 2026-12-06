@@ -1,5 +1,6 @@
 name: PlaceNotes
 options:
+  createIntermediateGroups: true
   bundleIdPrefix: dev.placelore
   deploymentTarget:
     iOS: "17.0"
