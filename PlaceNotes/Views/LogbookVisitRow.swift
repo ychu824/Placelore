@@ -8,6 +8,8 @@ struct LogbookVisitRow: View {
     /// Under Today the day is in the header, and a stay's note says more
     /// than the place's category does.
     var isUnderToday = false
+    // Pass these two by name: a trailing closure goes to the first, and
+    // without the second the row offers no way to mark or correct the stay.
     var onMarkAccurate: (() -> Void)?
     var onOpenFeedback: (() -> Void)?
 

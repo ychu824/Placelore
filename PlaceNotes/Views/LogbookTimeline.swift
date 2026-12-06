@@ -24,9 +24,13 @@ struct LogbookTimeline: View {
     /// Re-runs the refresh when a visit is added anywhere, when a stay
     /// closes (only then is it known whether it was long enough to list),
     /// and when a note is written: a note lists a stay that was too short.
-    /// Keying on `places.count` alone misses all three.
+    /// Keying on `places.count` alone misses all three. It is kept for a
+    /// stay moved to a place made for it: the refresh the correction asks
+    /// for can come before the new place is among `places`, and moving a
+    /// stay leaves the totals as they were.
     private var visitRefreshKey: [Int] {
         [
+            places.count,
             places.reduce(0) { $0 + $1.visits.count },
             places.reduce(0) { $0 + $1.journalEntries.count },
             openVisits.count,
@@ -170,7 +174,9 @@ struct LogbookTimeline: View {
             DayTrajectoryView(day: day)
         }
         .navigationDestination(item: $selectedTrip) { trip in
-            TripDetailView(trip: trip)
+            TripDetailView(trip: trip) {
+                refresh()
+            }
         }
         .navigationDestination(for: Place.self) { place in
             PlaceDetailView(place: place)

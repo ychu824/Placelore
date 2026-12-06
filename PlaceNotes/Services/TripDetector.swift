@@ -103,6 +103,21 @@ enum TripDetector {
         return buildTrip(from: run, home: home)
     }
 
+    /// The city of the place with the most stays, else its name. Built from
+    /// the stays, not kept: a stay moved to another place can change it.
+    static func title(of visits: [Visit]) -> String {
+        var counts: [UUID: (count: Int, place: Place)] = [:]
+        for visit in visits {
+            guard let place = visit.place else { continue }
+            counts[place.id, default: (0, place)].count += 1
+        }
+        let topPlace = counts.values.max(by: { lhs, rhs in
+            if lhs.count != rhs.count { return lhs.count < rhs.count }
+            return lhs.place.id.uuidString > rhs.place.id.uuidString
+        })?.place
+        return topPlace?.city ?? topPlace?.name ?? String(localized: "Trip")
+    }
+
     static func buildTrip(from run: [Visit], home: CLLocationCoordinate2D) -> Trip {
         precondition(!run.isEmpty, "buildTrip requires at least one visit")
         let first = run.first!
@@ -140,11 +155,7 @@ enum TripDetector {
         let centroidLat = weightSum > 0 ? weightedLat / weightSum : 0
         let centroidLon = weightSum > 0 ? weightedLon / weightSum : 0
 
-        let topPlace = placeCounts.values.max(by: { lhs, rhs in
-            if lhs.count != rhs.count { return lhs.count < rhs.count }
-            return lhs.place.id.uuidString > rhs.place.id.uuidString
-        })?.place
-        let title: String = topPlace?.city ?? topPlace?.name ?? String(localized: "Trip")
+        let title = title(of: run)
 
         let id = stableUUID(start: first.arrivalDate, end: endDate)
 

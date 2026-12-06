@@ -1,13 +1,19 @@
 import SwiftUI
+import SwiftData
 import MapKit
 
 struct TripDetailView: View {
+    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var settings: AppSettings
+    @Query private var feedbackRecords: [PredictionFeedback]
     let trip: Trip
+    /// The Journal's card of the trip keeps the title and places it was
+    /// built with: it is built again when a stay here moves to another place.
+    let onPlaceChanged: () -> Void
 
     @State private var selectedPlace: Place?
     @State private var visitForAlternatives: Visit?
     @State private var trajectoryDay: Date?
-    @State private var refreshID = UUID()
 
     private var uniquePlaces: [Place] {
         var seen = Set<UUID>()
@@ -34,7 +40,14 @@ struct TripDetailView: View {
         return .region(MKCoordinateRegion(center: trip.centroid, span: span))
     }
 
+    private var feedbackIsOn: Bool { settings.predictionFeedbackEnabled }
+
+    private var verdictsByVisit: [UUID: PredictionVerdict] {
+        Dictionary(feedbackRecords.map { ($0.visitID, $0.verdict) }, uniquingKeysWith: { first, _ in first })
+    }
+
     var body: some View {
+        let verdicts = verdictsByVisit
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Map(initialPosition: initialCameraPosition) {
@@ -81,9 +94,16 @@ struct TripDetailView: View {
                                 Button {
                                     selectedPlace = place
                                 } label: {
-                                    LogbookVisitRow(visit: visit, place: place, nextSameDayArrival: nextSameDay) {
-                                        visitForAlternatives = visit
-                                    }
+                                    LogbookVisitRow(
+                                        visit: visit,
+                                        place: place,
+                                        nextSameDayArrival: nextSameDay,
+                                        feedbackVerdict: verdicts[visit.id],
+                                        onMarkAccurate: feedbackIsOn ? {
+                                            PredictionFeedbackRecorder.record(.accurate, for: visit, in: modelContext)
+                                        } : nil,
+                                        onOpenFeedback: feedbackIsOn ? { visitForAlternatives = visit } : nil
+                                    )
                                 }
                                 .buttonStyle(.plain)
                                 Divider()
@@ -96,8 +116,9 @@ struct TripDetailView: View {
             .padding(.bottom, 24)
         }
         .background(.theme(.background))
-        .id(refreshID)
-        .navigationTitle(trip.title)
+        // Read again from the stays: one moved to another place here can
+        // change where the trip was.
+        .navigationTitle(TripDetector.title(of: trip.liveVisits))
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(item: $selectedPlace) { place in
             PlaceDetailView(place: place)
@@ -106,9 +127,10 @@ struct TripDetailView: View {
             DayTrajectoryView(day: day)
         }
         .sheet(item: $visitForAlternatives) { visit in
-            AlternativePlacePicker(visit: visit) {
-                refreshID = UUID()
-            }
+            // The rows read the stay's place as it is. Building the screen
+            // again for it sent the reader back to the top, and the map back
+            // to where it started.
+            AlternativePlacePicker(visit: visit, onPlaceChanged: onPlaceChanged)
         }
     }
 }

@@ -114,12 +114,7 @@ struct PlaceNotesApp: App {
         locationManager.onVisitRecorded = { visit in
             if let place = visit.place {
                 NotificationManager.shared.checkMilestone(for: place)
-                liveActivityManager.updatePlace(
-                    name: place.displayName,
-                    emoji: place.emoji,
-                    arrivalDate: visit.arrivalDate,
-                    priorVisitCount: place.priorVisitCount
-                )
+                liveActivityManager.show(visit)
             }
         }
     }
@@ -143,6 +138,9 @@ struct PlaceNotesApp: App {
                     #if DEBUG
                     MockLocationProvider.seedIfNeeded(context: modelContainer.mainContext)
                     #endif
+                }
+                .onReceive(StoreSaves.publisher) { _ in
+                    liveActivityManager.followShownStay(in: modelContainer.mainContext)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
                     guard settings.predictionFeedbackEnabled else { return }

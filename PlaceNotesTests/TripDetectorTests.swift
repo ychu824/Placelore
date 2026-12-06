@@ -416,4 +416,35 @@ final class TripDetectorTests: XCTestCase {
         let trip = TripDetector.buildTrip(from: run, home: home.coordinate)
         XCTAssertEqual(trip.title, "Cabin")
     }
+
+    /// A trip on screen is built once; a stay moved to another place there
+    /// changes where the trip was.
+    func testTheTitleIsReadAgainFromTheTripsStays() {
+        let container = makeContainer()
+        let home = nyc(in: container)
+        let pike = makePlace(in: container, name: "Pike Place", lat: 47.6, lon: -122.3, city: "Seattle")
+        let powells = makePlace(in: container, name: "Powell's", lat: 45.52, lon: -122.68, city: "Portland")
+        let run = [
+            makeVisit(arrival: date(2026, 5, 1, 10), departure: date(2026, 5, 1, 12), place: pike),
+            makeVisit(arrival: date(2026, 5, 2, 10), departure: date(2026, 5, 2, 12), place: pike)
+        ]
+        let trip = TripDetector.buildTrip(from: run, home: home.coordinate)
+        XCTAssertEqual(TripDetector.title(of: trip.liveVisits), trip.title)
+
+        for visit in run { visit.place = powells }
+
+        XCTAssertEqual(TripDetector.title(of: trip.liveVisits), "Portland")
+    }
+
+    func testATripIsNamedAfterThePlaceStayedAtMostNotTheFirst() {
+        let container = makeContainer()
+        let tacoma = makePlace(in: container, name: "Tacoma Dome", lat: 47.24, lon: -122.43, city: "Tacoma")
+        let pike = makePlace(in: container, name: "Pike Place", lat: 47.6, lon: -122.3, city: "Seattle")
+        let run = [
+            makeVisit(arrival: date(2026, 5, 1, 10), departure: date(2026, 5, 1, 12), place: tacoma),
+            makeVisit(arrival: date(2026, 5, 1, 14), departure: date(2026, 5, 1, 16), place: pike),
+            makeVisit(arrival: date(2026, 5, 2, 10), departure: date(2026, 5, 2, 12), place: pike)
+        ]
+        XCTAssertEqual(TripDetector.title(of: run), "Seattle")
+    }
 }
