@@ -65,7 +65,7 @@ struct JournalPhotoFeed: View {
                 now = Date()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+        .onReceive(DayChanges.publisher) { _ in
             now = Date()
         }
         .fullScreenCover(item: $selectedPhotoItem) { item in

@@ -26,8 +26,8 @@ struct TabRoot<Content: View>: View {
 /// Reaches the stack's navigation controller for what SwiftUI does not offer
 /// here: a bottom inset that applies to every pushed screen (a
 /// `safeAreaInset` outside the stack does not reach inside it), popping to
-/// the root (the screens push with view-destination links, so there is no
-/// path to clear), and scrolling the root back to its top.
+/// the root (the stack is given no path, so there is none to clear), and
+/// scrolling the root back to its top.
 private struct StackBridge: UIViewControllerRepresentable {
     let popRequest: Int
 

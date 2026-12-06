@@ -18,9 +18,11 @@ struct PlaceDetailView: View {
     @State private var showDeleteConfirmation = false
     @State private var editRequest: PlaceEditRequest?
     @State private var isLeaving = false
-    /// The figures of a stay still open are of the moment they were drawn:
-    /// they are drawn again when the tab comes back.
-    @State private var returns = 0
+    /// The figures of a stay still open, a date written without its year,
+    /// and the charts' last twelve months are of the moment they were drawn:
+    /// they are drawn again when the tab comes back, the app does, or the
+    /// day changes.
+    @State private var redraws = 0
     @State private var showsAllVisits = false
 
     private var sortedEntries: [JournalEntry] {
@@ -39,7 +41,7 @@ struct PlaceDetailView: View {
 
     var body: some View {
         let _ = stored.count
-        let _ = returns
+        let _ = redraws
         // The place can be deleted while this screen is pushed in a tab
         // that is kept alive behind another one.
         Group {
@@ -68,13 +70,20 @@ struct PlaceDetailView: View {
             PlaceVisitsList(place: place)
         }
         .onReturnToScreen {
-            returns += 1
+            redraws += 1
         }
         // The app was away: the row of an open stay goes on by the minute,
         // and the tiles are of the moment they were drawn.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, isOnScreen {
-                returns += 1
+                redraws += 1
+            }
+        }
+        // A date of this year is written without its year, and the charts
+        // end at this month: either can end while the screen is open.
+        .onReceive(DayChanges.publisher) { _ in
+            if isOnScreen {
+                redraws += 1
             }
         }
     }
@@ -86,7 +95,7 @@ struct PlaceDetailView: View {
             VStack(alignment: .leading, spacing: 20) {
                 PlaceDetailHeader(place: place, heat: summary.heat)
 
-                PlaceStatTiles(summary: summary)
+                PlaceStatTiles(summary: summary, lastVisit: summary.lastVisitText(now: now))
 
                 PlaceVisitsCard(visits: PlaceVisits.newestFirst(of: place), now: now) {
                     showsAllVisits = true
@@ -94,7 +103,7 @@ struct PlaceDetailView: View {
 
                 Divider()
 
-                PlaceStatsCharts(place: place)
+                PlaceStatsCharts(place: place, month: Calendar.current.dateInterval(of: .month, for: now)?.start ?? now)
 
                 if !allPhotoFilenames.isEmpty {
                     Divider()
@@ -355,6 +364,9 @@ private struct PlaceStatTiles: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let summary: PlaceSummary
+    /// Written by the screen: a summary of the same stays is the same
+    /// summary in a new year, and the tiles would not be drawn again.
+    let lastVisit: String?
 
     var body: some View {
         // Three in a row leave a large value a few characters each.
@@ -364,7 +376,7 @@ private struct PlaceStatTiles: View {
         layout {
             PlaceStatTile(value: "\(summary.visitCount)", label: "Visits")
             PlaceStatTile(value: DurationText.short(minutes: summary.totalMinutes), label: "Total Time")
-            PlaceStatTile(value: summary.lastVisitText() ?? "—", label: "Last Visit")
+            PlaceStatTile(value: lastVisit ?? "—", label: "Last Visit")
                 // A dash, read aloud, says nothing: the count before it does.
                 .accessibilityHidden(summary.lastArrival == nil)
         }

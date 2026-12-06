@@ -15,15 +15,16 @@ struct PlaceCard: View {
         // The place can be deleted while its card is up.
         if place.isLive {
             let summary = PlaceSummary(place)
+            let line = summary.detailLine()
             VStack(alignment: .leading, spacing: Theme.Spacing.cardGap) {
                 // The buttons always show. Over a map too short for all
                 // that is said of the place, less is said, and then it
                 // scrolls.
                 ViewThatFits(in: .vertical) {
-                    PlaceCardSummary(place: place, summary: summary, isCompact: false, focus: $isSummaryFocused)
-                    PlaceCardSummary(place: place, summary: summary, isCompact: true, focus: $isSummaryFocused)
+                    PlaceCardSummary(place: place, summary: summary, line: line, isCompact: false, focus: $isSummaryFocused)
+                    PlaceCardSummary(place: place, summary: summary, line: line, isCompact: true, focus: $isSummaryFocused)
                     ScrollView {
-                        PlaceCardSummary(place: place, summary: summary, isCompact: true, focus: $isSummaryFocused)
+                        PlaceCardSummary(place: place, summary: summary, line: line, isCompact: true, focus: $isSummaryFocused)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -42,6 +43,9 @@ struct PlaceCard: View {
 private struct PlaceCardSummary: View {
     let place: Place
     let summary: PlaceSummary
+    /// Written by the card: a summary of the same stays is the same summary
+    /// in a new year, and this would not be drawn again.
+    let line: String?
     /// The name, where it is and how often: the rest is on the place's own
     /// screen.
     let isCompact: Bool
@@ -78,7 +82,7 @@ private struct PlaceCardSummary: View {
             }
 
             if !isCompact {
-                PlaceCardFigures(heat: summary.heat, line: summary.detailLine())
+                PlaceCardFigures(heat: summary.heat, line: line)
             }
         }
         .accessibilityElement(children: .combine)

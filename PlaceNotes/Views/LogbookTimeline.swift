@@ -152,7 +152,7 @@ struct LogbookTimeline: View {
                 refresh()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+        .onReceive(DayChanges.publisher) { _ in
             if isOnScreen {
                 refresh()
             }
@@ -171,6 +171,9 @@ struct LogbookTimeline: View {
         }
         .navigationDestination(item: $selectedTrip) { trip in
             TripDetailView(trip: trip)
+        }
+        .navigationDestination(for: Place.self) { place in
+            PlaceDetailView(place: place)
         }
         .navigationDestination(item: $selectedPlace) { place in
             PlaceDetailView(place: place)
@@ -314,9 +317,9 @@ private struct LogbookRows: View {
     var body: some View {
         ForEach(Array(visits.enumerated()), id: \.element.id) { index, visit in
             if let place = visit.place {
-                NavigationLink {
-                    PlaceDetailView(place: place)
-                } label: {
+                // By value: at midnight a stay leaves Today, and a link that
+                // held its screen would take it off the stack with the row.
+                NavigationLink(value: place) {
                     LogbookVisitRow(
                         visit: visit,
                         place: place,

@@ -25,7 +25,7 @@ struct JournalStatusLine: View {
         }
         // The date moves at midnight and while the app is away. Neither
         // needs a timer running behind another tab.
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+        .onReceive(DayChanges.publisher) { _ in
             today = Date()
         }
         .onChange(of: scenePhase) { _, phase in

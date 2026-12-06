@@ -3,12 +3,16 @@ import Charts
 
 struct PlaceStatsCharts: View {
     let place: Place
+    /// The start of this month, handed in by the screen: the last twelve
+    /// months end at it. A new month draws the charts again, and nothing
+    /// else that the screen redraws for does.
+    let month: Date
 
     private var visits: [Visit] { place.visits }
-    private var monthData: [VisitStats.MonthBucket] { VisitStats.monthBuckets(for: visits) }
+    private var monthData: [VisitStats.MonthBucket] { VisitStats.monthBuckets(for: visits, endingAt: month) }
     private var hourData: [VisitStats.HourBucket] { VisitStats.hourBuckets(for: visits) }
     private var weekdayData: [VisitStats.WeekdayBucket] { VisitStats.weekdayBuckets(for: visits) }
-    private var insight: PlaceInsight.Insight? { PlaceInsight.summarize(visits: visits) }
+    private var insight: PlaceInsight.Insight? { PlaceInsight.summarize(visits: visits, now: month) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

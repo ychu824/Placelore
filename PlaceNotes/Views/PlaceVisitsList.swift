@@ -2,19 +2,34 @@ import SwiftUI
 import SwiftData
 
 struct PlaceVisitsList: View {
+    @Environment(\.isOnScreen) private var isOnScreen
+    @Environment(\.scenePhase) private var scenePhase
     let place: Place
 
-    /// A stay deleted in another tab: the list is read again when its tab
-    /// comes back.
-    @State private var returns = 0
+    /// A stay deleted in another tab, and a year that ended: the list is
+    /// read again when its tab comes back, the app does, or the day
+    /// changes.
+    @State private var redraws = 0
 
     var body: some View {
-        PlaceVisitsYears(place: place, returns: returns)
+        PlaceVisitsYears(place: place, redraws: redraws)
             .background(.theme(.background))
             .navigationTitle("Visit history")
             .navigationBarTitleDisplayMode(.inline)
             .onReturnToScreen {
-                returns += 1
+                redraws += 1
+            }
+            // A stay of this year is written without its year, and the
+            // year can end while the list is open or the app is away.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, isOnScreen {
+                    redraws += 1
+                }
+            }
+            .onReceive(DayChanges.publisher) { _ in
+                if isOnScreen {
+                    redraws += 1
+                }
             }
     }
 }
@@ -24,16 +39,16 @@ struct PlaceVisitsList: View {
 /// changed each time, and the two screens then draw each other without end.
 private struct PlaceVisitsYears: View {
     let place: Place
-    let returns: Int
+    let redraws: Int
 
     /// Read for its updates alone. On iOS 17 a stay added to the place, or
     /// deleted from it, tells no one, and the list would go on showing the
     /// stays it opened with.
     @Query private var stored: [Place]
 
-    init(place: Place, returns: Int) {
+    init(place: Place, redraws: Int) {
         self.place = place
-        self.returns = returns
+        self.redraws = redraws
         let id = place.persistentModelID
         _stored = Query(filter: #Predicate<Place> { $0.persistentModelID == id })
     }

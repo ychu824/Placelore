@@ -60,6 +60,9 @@ struct InsightsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.theme(.background))
         .navigationTitle(Text("tab.insights"))
+        .navigationDestination(for: Place.self) { place in
+            PlaceDetailView(place: place)
+        }
         .onAppear {
             viewModel.refresh(places: places)
         }
@@ -78,7 +81,7 @@ struct InsightsView: View {
                 viewModel.refresh(places: places)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+        .onReceive(DayChanges.publisher) { _ in
             if isOnScreen {
                 viewModel.refresh(places: places)
             }
@@ -249,9 +252,9 @@ struct TopPlacesSection: View {
 
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    NavigationLink {
-                        PlaceDetailView(place: row.place)
-                    } label: {
+                    // By value: a new month replaces the rows, and a link that
+                    // held its screen would take it off the stack with them.
+                    NavigationLink(value: row.place) {
                         TopPlaceRow(row: row)
                     }
                     .buttonStyle(.plain)

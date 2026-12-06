@@ -192,6 +192,13 @@ struct FrequentPlacesMapView: View {
             }
             rebuildAnnotations()
         }
+        // A range of the last days or the last year starts a day later.
+        // Away, the app's return reads it.
+        .onReceive(DayChanges.publisher) { _ in
+            if openedPlace == nil, scenePhase == .active {
+                readPlacesIfBehind()
+            }
+        }
         // iOS 17 does not tell a place of a stay or an entry given to it
         // from the other side, which is how a capture at a known place
         // gives them (seen on 17.2). A save has the store's counts asked.
